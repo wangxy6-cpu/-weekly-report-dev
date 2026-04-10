@@ -1,0 +1,4954 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>平台排期汇总 需求进度查询平台</title>
+<style>
+  :root {
+    --bg: #f0f2f7; --card: #ffffff; --border: #e4e7ed;
+    --primary: #2B5CE6; --primary-light: #eff3ff;
+    --sidebar-bg: #1e2533; --sidebar-hover: #2a3245;
+    --sidebar-active: #2B5CE6;
+    --text-primary: #1a1d23; --text-secondary: #6b7280; --text-muted: #9ca3af;
+    --sidebar-w: 220px; --header-h: 52px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+         background: var(--bg); color: var(--text-primary);
+         display: flex; flex-direction: column; min-height: 100vh; }
+
+  /* ── Header ── */
+  .page-header {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    height: var(--header-h);
+    background: linear-gradient(90deg, #1a2d6d 0%, #2B5CE6 100%);
+    display: flex; align-items: center; padding: 0 20px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.2);
+  }
+  .header-title { color: #fff; font-size: 16px; font-weight: 700; letter-spacing: 0.5px; }
+  .header-meta { color: rgba(255,255,255,.55); font-size: 11px; }
+
+  /* ── Header User Dropdown ── */
+  .header-user { margin-left: auto; position: relative; }
+  .header-user-trigger {
+    display: flex; align-items: center; gap: 8px;
+    cursor: pointer; padding: 4px 8px; border-radius: 8px;
+    transition: background .15s; user-select: none;
+  }
+  .header-user-trigger:hover { background: rgba(255,255,255,.1); }
+  .header-username { color: rgba(255,255,255,.9); font-size: 12px; font-weight: 500; }
+  .header-role-tag {
+    font-size: 10px; padding: 2px 8px; border-radius: 10px; font-weight: 600;
+    background: rgba(255,255,255,.12); color: rgba(255,255,255,.75);
+  }
+  .header-role-tag.role-admin  { background: rgba(251,191,36,.25); color: #fcd34d; }
+  .header-role-tag.role-member { background: rgba(52,211,153,.2);  color: #6ee7b7; }
+  .header-role-tag.role-viewer { background: rgba(156,163,175,.15); color: #9ca3af; }
+  .header-chevron { color: rgba(255,255,255,.5); transition: transform .2s; flex-shrink: 0; }
+  .header-user.open .header-chevron { transform: rotate(180deg); }
+  .user-dropdown {
+    display: none; position: absolute; top: calc(100% + 6px); right: 0;
+    background: #fff; border-radius: 10px; min-width: 160px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.15); border: 1px solid var(--border);
+    overflow: hidden; z-index: 200;
+  }
+  .header-user.open .user-dropdown { display: block; }
+  .dropdown-item {
+    display: flex; align-items: center; gap: 9px;
+    padding: 10px 16px; font-size: 13px; color: var(--text-primary);
+    cursor: pointer; transition: background .12s; white-space: nowrap;
+  }
+  .dropdown-item svg { color: var(--text-secondary); flex-shrink: 0; }
+  .dropdown-item:hover { background: var(--primary-light); color: var(--primary); }
+  .dropdown-item:hover svg { color: var(--primary); }
+  .dropdown-item.danger { color: #dc2626; }
+  .dropdown-item.danger svg { color: #dc2626; }
+  .dropdown-item.danger:hover { background: #fef2f2; color: #dc2626; }
+  .dropdown-divider { border-top: 1px solid var(--border); margin: 4px 0; }
+
+  /* ── Login Overlay ── */
+  .login-overlay {
+    position: fixed; inset: 0; z-index: 9999;
+    background: linear-gradient(135deg, #1a2d6d 0%, #2B5CE6 100%);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .login-card {
+    background: #fff; border-radius: 16px; padding: 40px 36px 36px;
+    width: 360px; box-shadow: 0 20px 60px rgba(0,0,0,.3);
+  }
+  .login-head { text-align: center; margin-bottom: 28px; }
+  .login-head-title { font-size: 19px; font-weight: 700; color: var(--text-primary); margin-bottom: 4px; }
+  .login-head-sub { font-size: 12px; color: var(--text-secondary); }
+  .login-field { margin-bottom: 14px; }
+  .login-field label { display: block; font-size: 11px; font-weight: 600;
+    color: var(--text-secondary); margin-bottom: 5px; letter-spacing: .3px; }
+  .login-input {
+    width: 100%; padding: 9px 12px; border: 1.5px solid var(--border);
+    border-radius: 8px; font-size: 13px; color: var(--text-primary);
+    font-family: inherit; transition: border-color .15s, box-shadow .15s;
+  }
+  .login-input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(43,92,230,.1); }
+  .login-error { font-size: 12px; color: #dc2626; min-height: 18px; margin-bottom: 10px; }
+  .btn-login {
+    width: 100%; padding: 10px; background: var(--primary); color: #fff;
+    border: none; border-radius: 8px; font-size: 14px; font-weight: 600;
+    cursor: pointer; transition: background .15s; font-family: inherit;
+  }
+  .btn-login:hover { background: #1a4bc4; }
+  .login-remember { display: flex; align-items: center; gap: 6px; margin-bottom: 14px; font-size: 12px; color: var(--text-secondary); cursor: pointer; }
+  .login-remember input { cursor: pointer; }
+  .login-hint { font-size: 11px; color: var(--text-muted); text-align: center; margin-top: 14px; }
+
+  /* ── Settings Modal ── */
+  .settings-overlay {
+    position: fixed; inset: 0; z-index: 500;
+    background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center;
+  }
+  .settings-modal {
+    background: #fff; width: 720px; max-width: 96vw;
+    border-radius: 14px; overflow: hidden; display: flex; flex-direction: column;
+    max-height: 88vh; box-shadow: 0 20px 60px rgba(0,0,0,.22);
+  }
+  .settings-modal-hd {
+    padding: 18px 22px 16px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .settings-modal-title { font-size: 15px; font-weight: 700; color: var(--text-primary); flex: 1; }
+  .settings-tabs { display: flex; gap: 0; padding: 0 22px;
+    border-bottom: 1px solid var(--border); background: var(--bg); }
+  .settings-tab {
+    padding: 10px 16px; font-size: 12px; font-weight: 600; cursor: pointer;
+    color: var(--text-secondary); border-bottom: 2px solid transparent; margin-bottom: -1px;
+    transition: color .15s; user-select: none;
+  }
+  .settings-tab:hover { color: var(--text-primary); }
+  .settings-tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+  .settings-toolbar {
+    padding: 12px 22px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .settings-search {
+    flex: 1; max-width: 280px; padding: 7px 12px;
+    border: 1.5px solid var(--border); border-radius: 7px;
+    font-size: 13px; color: var(--text-primary); font-family: inherit;
+  }
+  .settings-search:focus { outline: none; border-color: var(--primary); }
+  .settings-body { flex: 1; overflow-y: auto; }
+  .settings-table { width: 100%; border-collapse: collapse; }
+  .settings-table th {
+    padding: 9px 16px; font-size: 11px; font-weight: 600; color: var(--text-secondary);
+    text-align: left; background: var(--bg); border-bottom: 1px solid var(--border);
+    letter-spacing: .5px; position: sticky; top: 0; z-index: 1;
+  }
+  .settings-table td { padding: 10px 16px; border-bottom: 1px solid var(--border);
+    font-size: 13px; vertical-align: middle; }
+  .settings-table tbody tr:hover td { background: #fafbff; }
+  .user-cell { display: flex; align-items: center; gap: 9px; }
+  .user-avatar-sm {
+    width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700; color: #fff;
+  }
+  .user-name-sm { font-weight: 500; color: var(--text-primary); line-height: 1.3; }
+  .user-sub { font-size: 11px; color: var(--text-muted); }
+  .role-select {
+    padding: 4px 26px 4px 9px; border: 1.5px solid var(--border); border-radius: 6px;
+    font-size: 12px; font-weight: 500; font-family: inherit; cursor: pointer;
+    background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%239ca3af'/%3E%3C/svg%3E") no-repeat right 8px center;
+    appearance: none; transition: border-color .15s; color: var(--text-primary);
+  }
+  .role-select:focus { outline: none; border-color: var(--primary); }
+  .role-select.r-admin  { border-color: #f59e0b; color: #92400e; background-color: #fef3c7; }
+  .role-select.r-member { border-color: #10b981; color: #065f46; background-color: #d1fae5; }
+  .role-select.r-viewer { border-color: var(--border); color: var(--text-secondary); }
+  .btn-reset-pwd {
+    padding: 4px 11px; border: 1.5px solid var(--border); border-radius: 6px;
+    background: #fff; font-size: 11px; cursor: pointer; color: var(--text-secondary);
+    transition: all .15s; font-family: inherit;
+  }
+  .btn-reset-pwd:hover { border-color: #f59e0b; color: #92400e; background: #fef3c7; }
+  .tag-me { font-size: 10px; padding: 1px 6px; border-radius: 8px;
+    background: rgba(43,92,230,.1); color: var(--primary); font-weight: 600; margin-left: 4px; }
+  .settings-footer { padding: 10px 22px; border-top: 1px solid var(--border);
+    font-size: 11px; color: var(--text-muted); background: var(--bg); }
+
+  /* ── Role-based visibility ── */
+  body[data-role="member"] #btn-add,
+  body[data-role="member"] #btn-import,
+  body[data-role="viewer"] #btn-add,
+  body[data-role="viewer"] #btn-import { display: none !important; }
+
+  body[data-role="member"] .btn-edit,
+  body[data-role="member"] .btn-delete,
+  body[data-role="member"] .row-checkbox,
+  body[data-role="member"] #bulk-bar,
+  body[data-role="viewer"] .btn-edit,
+  body[data-role="viewer"] .btn-delete,
+  body[data-role="viewer"] .row-checkbox,
+  body[data-role="viewer"] #bulk-bar { display: none !important; }
+
+  body[data-role="member"] .status-select,
+  body[data-role="viewer"] .status-select { pointer-events: none !important; opacity: .85; }
+
+  body[data-role="viewer"] #filter-panel { display: none !important; }
+
+  /* ── Layout ── */
+  .layout { display: flex; margin-top: var(--header-h); min-height: calc(100vh - var(--header-h)); }
+
+  /* ── Sidebar ── */
+  .sidebar {
+    width: var(--sidebar-w); flex-shrink: 0;
+    background: var(--sidebar-bg);
+    position: fixed; top: var(--header-h); bottom: 0; left: 0;
+    overflow-y: auto; padding: 16px 0 24px;
+    border-right: 1px solid rgba(255,255,255,.05);
+  }
+  .sidebar::-webkit-scrollbar { width: 4px; }
+  .sidebar::-webkit-scrollbar-track { background: transparent; }
+  .sidebar::-webkit-scrollbar-thumb { background: rgba(255,255,255,.12); border-radius: 2px; }
+  .sidebar-label {
+    font-size: 12px; color: rgba(255,255,255,.4); letter-spacing: 1px;
+    padding: 12px 16px 6px; font-weight: 600;
+  }
+  .sidebar-home-btn {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 16px 12px; cursor: pointer; color: rgba(255,255,255,.5);
+    font-size: 12px; border: none; background: none; width: 100%;
+    transition: color .15s;
+  }
+  .sidebar-home-btn:hover { color: rgba(255,255,255,.9); }
+  .sidebar-home-btn.active { color: #fff; }
+  .sidebar-home-btn svg { flex-shrink: 0; }
+  /* Studio row */
+  .nav-studio {
+    display: flex; align-items: center; gap: 9px;
+    padding: 8px 14px; cursor: pointer;
+    color: rgba(255,255,255,.7); font-size: 13px;
+    user-select: none; transition: background .15s, color .15s;
+    border-radius: 6px; margin: 1px 6px;
+  }
+  .nav-studio:hover { background: rgba(255,255,255,.07); color: #fff; }
+  .nav-studio.active { background: rgba(43,92,230,.25); color: #fff; }
+  .nav-studio-icon {
+    width: 24px; height: 24px; border-radius: 6px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700; color: #fff; opacity: .9;
+  }
+  .nav-studio-name { flex: 1; font-weight: 500; line-height: 1.3; }
+  .nav-studio-meta { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+  .nav-count {
+    font-size: 11px; color: rgba(255,255,255,.3);
+    background: rgba(255,255,255,.08); padding: 1px 6px;
+    border-radius: 10px; line-height: 1.6;
+  }
+  .nav-arrow {
+    width: 10px; height: 10px; color: rgba(255,255,255,.3);
+    transition: transform .2s; flex-shrink: 0;
+  }
+  .nav-studio-group.open .nav-arrow { transform: rotate(90deg); }
+  /* Games list */
+  .nav-games { list-style: none; display: none; margin: 2px 0 4px; }
+  .nav-studio-group.open .nav-games { display: block; }
+  .nav-game {
+    display: flex; align-items: center; gap: 7px;
+    padding: 6px 14px 6px 20px; cursor: pointer;
+    color: rgba(255,255,255,.42); font-size: 12px;
+    transition: background .12s, color .12s;
+    border-radius: 5px; margin: 1px 6px;
+  }
+  .nav-game:hover { background: rgba(255,255,255,.06); color: rgba(255,255,255,.75); }
+  .nav-game.active { background: rgba(43,92,230,.2); color: #7eb3ff; }
+  .nav-game-dot {
+    width: 5px; height: 5px; border-radius: 50%;
+    background: rgba(255,255,255,.2); flex-shrink: 0;
+    transition: background .12s;
+  }
+  .nav-game.active .nav-game-dot { background: #7eb3ff; }
+  .nav-game-name { flex: 1; line-height: 1.4; }
+  .nav-game-count {
+    font-size: 10px; color: rgba(255,255,255,.2);
+    background: rgba(255,255,255,.07); padding: 1px 5px;
+    border-radius: 8px; flex-shrink: 0;
+  }
+  .nav-game.active .nav-game-count { color: rgba(126,179,255,.7); background: rgba(43,92,230,.2); }
+
+  /* ── Content ── */
+  .content {
+    margin-left: var(--sidebar-w);
+    flex: 1; padding: 20px 24px 48px;
+    min-width: 0;
+  }
+
+  /* ── Filter Bar ── */
+  .filter-panel {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 14px 18px 12px;
+    margin-bottom: 18px;
+    box-shadow: 0 1px 4px rgba(0,0,0,.06);
+  }
+  .filter-panel-top {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
+  }
+  .filter-panel-title {
+    font-size: 12px; font-weight: 600; color: var(--text-secondary);
+    letter-spacing: 0.5px; display: flex; align-items: center; gap: 5px;
+  }
+  .filter-panel-title svg { color: var(--primary); }
+  .filter-bar {
+    display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end;
+  }
+  .filter-group { display: flex; flex-direction: column; gap: 4px; }
+  .filter-label {
+    font-size: 11px; color: var(--text-muted); font-weight: 500;
+    white-space: nowrap; padding-left: 2px;
+  }
+  .filter-select {
+    border: 1.5px solid var(--border); border-radius: 7px;
+    padding: 6px 28px 6px 10px; font-size: 13px;
+    background: #f8f9ff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%239ca3af'/%3E%3C/svg%3E") no-repeat right 10px center;
+    appearance: none; cursor: pointer; color: var(--text-primary);
+    min-width: 130px; max-width: 190px;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .filter-select:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(43,92,230,.1); }
+  .filter-select.has-value { border-color: var(--primary); background-color: var(--primary-light); color: var(--primary); font-weight: 500; }
+
+  /* ── Searchable Select ── */
+  .ss-wrap { position: relative; min-width: 130px; max-width: 190px; }
+  .ss-trigger {
+    border: 1.5px solid var(--border); border-radius: 7px;
+    padding: 6px 28px 6px 10px; font-size: 13px;
+    background: #f8f9ff; color: var(--text-primary);
+    width: 100%; cursor: pointer; user-select: none; position: relative;
+    transition: border-color .15s, box-shadow .15s; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; display: block;
+    font-family: inherit;
+  }
+  .ss-trigger:hover { border-color: #c0c7d8; }
+  .ss-trigger.has-value { border-color: var(--primary); background-color: var(--primary-light); color: var(--primary); font-weight: 500; }
+  .ss-arrow { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); pointer-events: none; transition: transform .2s; }
+  .ss-wrap.open .ss-arrow { transform: translateY(-50%) rotate(180deg); }
+  .ss-dropdown {
+    display: none; position: absolute; top: calc(100% + 4px); left: 0; z-index: 350;
+    background: #fff; border: 1.5px solid var(--border); border-radius: 8px;
+    box-shadow: 0 6px 20px rgba(0,0,0,.13); min-width: 180px; max-width: 280px; overflow: hidden;
+  }
+  .ss-wrap.open .ss-dropdown { display: block; }
+  .ss-search {
+    width: 100%; padding: 8px 12px; border: none; border-bottom: 1px solid var(--border);
+    font-size: 12px; color: var(--text-primary); font-family: inherit; outline: none;
+    background: var(--bg);
+  }
+  .ss-list { max-height: 210px; overflow-y: auto; padding: 4px 0; }
+  .ss-list::-webkit-scrollbar { width: 4px; }
+  .ss-list::-webkit-scrollbar-thumb { background: rgba(0,0,0,.12); border-radius: 2px; }
+  .ss-option {
+    padding: 7px 12px; font-size: 13px; color: var(--text-primary);
+    cursor: pointer; transition: background .1s; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis;
+  }
+  .ss-option:hover { background: var(--primary-light); color: var(--primary); }
+  .ss-option.ss-selected { color: var(--primary); font-weight: 600; background: #f0f4ff; }
+  .ss-empty { padding: 10px 12px; font-size: 12px; color: var(--text-muted); text-align: center; }
+  /* 搜索框 */
+  .search-group { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 200px; max-width: 340px; }
+  .search-wrap { position: relative; }
+  .search-wrap svg { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
+  .filter-search {
+    width: 100%; border: 1.5px solid var(--border); border-radius: 7px;
+    padding: 6px 10px 6px 30px; font-size: 13px;
+    background: #f8f9ff; color: var(--text-primary);
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .filter-search::placeholder { color: var(--text-muted); }
+  .filter-search:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(43,92,230,.1); }
+  /* 底部操作行 */
+  .filter-actions {
+    display: flex; align-items: center; gap: 8px; margin-top: 10px;
+    padding-top: 10px; border-top: 1px solid var(--border);
+  }
+  .filter-reset {
+    padding: 5px 14px; border: 1.5px solid var(--border); border-radius: 7px;
+    background: var(--card); font-size: 12px; cursor: pointer;
+    color: var(--text-secondary); transition: all .15s; font-weight: 500;
+  }
+  .filter-reset:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-light); }
+  .result-count {
+    margin-left: auto; font-size: 12px; color: var(--text-muted);
+    background: var(--bg); padding: 3px 10px; border-radius: 20px;
+    font-weight: 500;
+  }
+  .active-filters { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+
+  /* ── Person Section ── */
+  .person-section { margin-bottom: 16px; }
+  .person-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 9px 14px; background: linear-gradient(90deg,#f0f4ff,#f8f9ff);
+    border-radius: 10px 10px 0 0; border: 1px solid var(--border); border-bottom: none;
+  }
+  .person-identity { display: flex; align-items: center; gap: 9px; }
+  .avatar { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; }
+  .avatar-fallback {
+    width: 28px; height: 28px; border-radius: 50%;
+    background: var(--primary); color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700; flex-shrink: 0;
+  }
+  .person-name { font-size: 13px; font-weight: 600; }
+  .person-count { font-size: 11px; color: var(--text-muted);
+    background: rgba(43,92,230,.1); color: var(--primary); padding: 1px 8px; border-radius: 20px; font-weight: 500; }
+
+  /* ── Table Layout ── */
+  .task-list { border: 1px solid var(--border); border-radius: 0 0 10px 10px;
+    background: var(--card); overflow-x: auto; }
+  .task-table { width: 100%; min-width: 1100px; border-collapse: collapse; font-size: 12.5px; table-layout: fixed; }
+  .task-table th {
+    background: #f4f6fb; font-size: 11px; font-weight: 600;
+    color: var(--text-muted); padding: 7px 8px; text-align: left;
+    border-bottom: 1px solid var(--border); white-space: nowrap; overflow: hidden;
+  }
+  .task-table td {
+    padding: 9px 8px; border-bottom: 1px solid #f0f1f5;
+    vertical-align: top; color: var(--text-secondary); line-height: 1.6; overflow: hidden;
+  }
+  .task-table tr:last-child td { border-bottom: none; }
+  .task-table tr:hover td { background: #f8f9ff; }
+  /* 固定列宽，参考设计图 */
+  .task-table .col-check       { width: 32px;  padding: 9px 6px; text-align: center; vertical-align: middle; }
+  .task-table .col-task        { width: 340px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .task-table .col-status      { width: 108px; text-align: center; vertical-align: middle; }
+  .task-table .col-update      { /* 剩余空间自动分配 */ }
+  .task-table .col-update-date { width: 128px; vertical-align: middle; }
+  .task-table .col-date        { width: 112px; white-space: nowrap; vertical-align: middle; }
+  .task-table .col-anomaly     { width: 90px;  vertical-align: middle; }
+  .task-table .col-action      { width: 64px;  text-align: center; vertical-align: middle; white-space: nowrap; }
+  .task-table th.col-check     { padding: 7px 6px; }
+  .task-link  { color: var(--primary); text-decoration: none; font-weight: 500; }
+  .task-link:hover { text-decoration: underline; }
+  .task-no-link { color: var(--text-primary); font-weight: 500; }
+  .anomaly-warn { color: #dc2626; font-weight: 500; }
+  .anomaly-short { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.5; word-break: break-all; }
+  .btn-anomaly-detail { border: none; background: none; color: var(--primary); font-size: 11px; cursor: pointer; padding: 0; display: block; margin-top: 2px; }
+  .btn-anomaly-detail:hover { text-decoration: underline; }
+  /* 异常详情弹出框 */
+  #anomaly-popup { display: none; position: fixed; z-index: 9999; background: #fff;
+    border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,.15);
+    padding: 12px 14px; max-width: 320px; font-size: 12px; color: var(--text-secondary);
+    line-height: 1.7; word-break: break-all; }
+  #anomaly-popup.open { display: block; }
+
+  .badge { font-size: 11px; padding: 2px 8px; border-radius: 20px;
+    font-weight: 500; white-space: nowrap; flex-shrink: 0; }
+  .status-online    { background: #d1fae5; color: #065f46; }
+  .status-ongoing   { background: #dbeafe; color: #1e40af; }
+  .status-pending   { background: #fef3c7; color: #92400e; }
+  .status-done      { background: #d1fae5; color: #065f46; }
+  .status-scheduled { background: #ede9fe; color: #5b21b6; }
+  .status-other     { background: #f3f4f6; color: #374151; }
+
+  .empty { text-align: center; padding: 60px 20px; color: var(--text-muted); font-size: 14px; }
+
+  @media (max-width: 680px) {
+    .sidebar { display: none; }
+    .content { margin-left: 0; }
+    .field-row { flex-direction: column; gap: 5px; }
+  }
+
+  /* ── Edit Modal ── */
+  .modal-overlay {
+    display: none; position: fixed; inset: 0; z-index: 200;
+    background: rgba(0,0,0,.45); align-items: center; justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: #fff; border-radius: 14px; width: 620px; max-width: calc(100vw - 32px);
+    max-height: calc(100vh - 60px); display: flex; flex-direction: column;
+    box-shadow: 0 12px 40px rgba(0,0,0,.2);
+  }
+  .modal-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 20px 14px; border-bottom: 1px solid var(--border);
+  }
+  .modal-title { font-size: 14px; font-weight: 700; color: var(--text-primary); }
+  .modal-close {
+    width: 28px; height: 28px; border-radius: 6px; border: none;
+    background: transparent; cursor: pointer; display: flex; align-items: center;
+    justify-content: center; color: var(--text-muted); transition: background .15s;
+  }
+  .modal-close:hover { background: var(--bg); color: var(--text-primary); }
+  .modal-body { padding: 18px 20px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 14px; }
+  .modal-field { display: flex; flex-direction: column; gap: 5px; }
+  .modal-field label { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+  .required-hint { display: none; margin-left: 4px; color: #dc2626; font-weight: 500; font-size: 11px; }
+  .modal.new-mode .required-hint { display: inline; }
+  .modal.new-mode .required-input { border-color: #fca5a5 !important; }
+  .modal.new-mode .required-input:focus { border-color: #dc2626 !important; box-shadow: 0 0 0 2px rgba(220,38,38,.1) !important; }
+  .modal-input, .modal-textarea, .modal-select {
+    border: 1.5px solid var(--border); border-radius: 7px;
+    padding: 7px 10px; font-size: 13px; color: var(--text-primary);
+    font-family: inherit; background: #f8f9ff;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .modal-input:focus, .modal-textarea:focus, .modal-select:focus {
+    outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(43,92,230,.1);
+    background: #fff;
+  }
+  .modal-textarea { resize: vertical; min-height: 90px; line-height: 1.6; }
+  .modal-row { display: flex; gap: 12px; }
+  .modal-row .modal-field { flex: 1; }
+  .modal-footer {
+    padding: 12px 20px 16px; border-top: 1px solid var(--border);
+    display: flex; justify-content: flex-end; gap: 8px;
+  }
+  .btn-cancel {
+    padding: 7px 18px; border: 1.5px solid var(--border); border-radius: 7px;
+    background: var(--card); font-size: 13px; cursor: pointer;
+    color: var(--text-secondary); transition: all .15s;
+  }
+  .btn-cancel:hover { border-color: #9ca3af; color: var(--text-primary); }
+  .btn-save {
+    padding: 7px 20px; border: none; border-radius: 7px;
+    background: var(--primary); font-size: 13px; cursor: pointer;
+    color: #fff; font-weight: 600; transition: background .15s;
+  }
+  .btn-save:hover { background: #1a4bc4; }
+  /* 行内编辑按钮 */
+  .col-action { width: 36px; text-align: center; }
+  .btn-edit {
+    width: 26px; height: 26px; border-radius: 5px; border: 1px solid var(--border);
+    background: transparent; cursor: pointer; display: inline-flex;
+    align-items: center; justify-content: center; color: var(--text-muted);
+    transition: all .15s;
+  }
+  .btn-edit:hover { background: var(--primary-light); border-color: var(--primary); color: var(--primary); }
+  /* 删除按钮 */
+  .btn-delete {
+    width: 26px; height: 26px; border-radius: 5px; border: 1px solid var(--border);
+    background: transparent; cursor: pointer; display: inline-flex;
+    align-items: center; justify-content: center; color: var(--text-muted);
+    transition: all .15s;
+  }
+  .btn-delete:hover { background: #fee2e2; border-color: #ef4444; color: #ef4444; }
+  .col-action { width: 60px; text-align: center; white-space: nowrap; }
+  /* 复选框列 */
+  .col-check { width: 32px; text-align: center; }
+  .row-checkbox { width: 14px; height: 14px; cursor: pointer; accent-color: var(--primary); }
+  /* 批量操作浮动栏 */
+  .bulk-bar {
+    display: none; position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    background: #1e2533; color: #fff; border-radius: 10px; padding: 10px 20px;
+    align-items: center; gap: 16px; z-index: 150; box-shadow: 0 6px 24px rgba(0,0,0,.3);
+    font-size: 13px; white-space: nowrap;
+  }
+  .bulk-bar.visible { display: flex; }
+  .bulk-bar-count { font-weight: 600; }
+  .bulk-bar-count span { color: #60a5fa; }
+  .btn-bulk-delete {
+    padding: 5px 14px; border: none; border-radius: 7px;
+    background: #ef4444; color: #fff; font-size: 12px; font-weight: 600; cursor: pointer;
+    transition: background .15s;
+  }
+  .btn-bulk-delete:hover { background: #dc2626; }
+  .btn-bulk-cancel {
+    padding: 5px 14px; border: 1px solid rgba(255,255,255,.25); border-radius: 7px;
+    background: transparent; color: rgba(255,255,255,.8); font-size: 12px; cursor: pointer;
+    transition: all .15s;
+  }
+  .btn-bulk-cancel:hover { border-color: #fff; color: #fff; }
+  /* 进度更新时间行内输入 */
+  .col-update-date { width: 120px; }
+  .inline-date {
+    border: 1px solid transparent; border-radius: 5px; padding: 3px 4px;
+    font-size: 11.5px; color: var(--text-secondary); background: transparent;
+    cursor: pointer; width: 100%; max-width: 108px; transition: all .15s;
+  }
+  .inline-date:hover { border-color: var(--border); background: var(--bg); }
+  .inline-date:focus { outline: none; border-color: var(--primary); background: #fff; box-shadow: 0 0 0 2px rgba(43,92,230,.1); }
+  .inline-date::-webkit-calendar-picker-indicator { opacity: 0.5; cursor: pointer; }
+  /* summary 工作室/游戏层级 */
+  .summary-studio { border-bottom: 1px solid var(--border); }
+  .summary-studio:last-child { border-bottom: none; }
+  .summary-studio-hd {
+    padding: 8px 16px; font-size: 12px; font-weight: 700;
+    color: var(--text-primary); background: #f0f4ff;
+    border-bottom: 1px solid var(--border); letter-spacing: 0.3px;
+  }
+  .summary-game { border-bottom: 1px solid #f0f1f5; }
+  .summary-game:last-child { border-bottom: none; }
+  .summary-game-hd {
+    padding: 6px 16px 6px 24px; font-size: 11.5px; font-weight: 600;
+    color: var(--text-secondary); background: #fafbfc;
+    border-bottom: 1px solid #f0f1f5; display: flex; align-items: center; gap: 6px;
+  }
+  .summary-game-hd::before {
+    content: ""; width: 4px; height: 4px; border-radius: 50%;
+    background: var(--primary); flex-shrink: 0;
+  }
+  .summary-group { padding: 0; }
+  .summary-group-hd { padding: 5px 16px 5px 32px; background: transparent; }
+  .summary-table td { padding: 6px 16px 6px 32px; }
+  .week-summary {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; margin-bottom: 18px;
+    box-shadow: 0 1px 4px rgba(0,0,0,.06); overflow: hidden;
+  }
+  .summary-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 11px 16px; border-bottom: 1px solid var(--border);
+    background: linear-gradient(90deg,#f0f4ff,#f8f9ff);
+    cursor: pointer; user-select: none;
+  }
+  .summary-header-left { display: flex; align-items: center; gap: 8px; }
+  .summary-header-title { font-size: 13px; font-weight: 700; color: var(--text-primary); }
+  .summary-total { font-size: 11px; color: var(--primary); background: var(--primary-light); padding: 1px 8px; border-radius: 20px; font-weight: 500; }
+  .summary-toggle { font-size: 11px; color: var(--text-muted); display: flex; align-items: center; gap: 4px; }
+  .summary-toggle svg { transition: transform .2s; }
+  .week-summary.collapsed .summary-toggle svg { transform: rotate(-90deg); }
+  .summary-body { padding: 0; }
+  .week-summary.collapsed .summary-body { display: none; }
+  .summary-group { border-bottom: 1px solid var(--border); }
+
+  /* ── 已上线汇总区 ── */
+  .online-section {
+    background: var(--card); border: 1px solid #a7f3d0;
+    border-radius: 12px; margin-bottom: 18px;
+    box-shadow: 0 1px 4px rgba(0,0,0,.06); overflow: hidden;
+  }
+  .online-section-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 11px 16px; border-bottom: 1px solid #a7f3d0;
+    background: linear-gradient(90deg, #ecfdf5, #f0fdf9);
+    cursor: pointer; user-select: none;
+  }
+  .online-section-header-left { display: flex; align-items: center; gap: 8px; }
+  .online-section-title { font-size: 13px; font-weight: 700; color: #065f46; }
+  .online-section-count { font-size: 11px; color: #059669; background: #d1fae5; padding: 1px 8px; border-radius: 20px; font-weight: 500; }
+  .online-section-toggle { font-size: 11px; color: #6b7280; display: flex; align-items: center; gap: 4px; }
+  .online-section-toggle svg { transition: transform .2s; }
+  .online-section.collapsed .online-section-toggle svg { transform: rotate(-90deg); }
+  .online-section-body { padding: 0; }
+  .online-section.collapsed .online-section-body { display: none; }
+  .summary-group:last-child { border-bottom: none; }
+  .summary-group-hd {
+    display: flex; align-items: center; gap: 8px;
+    padding: 7px 16px; font-size: 12px; font-weight: 600;
+    background: #fafbfc;
+  }
+  .summary-group-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .summary-group-name { flex: 1; }
+  .summary-group-cnt { font-size: 11px; color: var(--text-muted); }
+  .summary-table { width: 100%; border-collapse: collapse; font-size: 12px; table-layout: fixed; }
+  .summary-table td { padding: 7px 16px; border-bottom: 1px solid #f4f5f8; vertical-align: top; color: var(--text-secondary); line-height: 1.5; overflow: hidden; }
+  .summary-table tr:last-child td { border-bottom: none; }
+  .summary-table tr:hover td { background: #f8f9ff; }
+  .summary-table .s-col-task { width: 340px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .summary-table .s-col-status { width: 80px; text-align: center; vertical-align: middle; }
+  .summary-table .s-col-update { color: var(--text-muted); white-space: normal; word-break: break-all; }
+  .s-update-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+  /* ── 行内状态下拉 ── */
+  .status-select {
+    width: 100%; border: none; border-radius: 20px; font-size: 11px; font-weight: 500;
+    padding: 2px 22px 2px 8px; appearance: none; cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M0 0l4 5 4-5z' fill='%23888'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 6px center;
+    transition: opacity .15s;
+  }
+  .status-select:hover { opacity: .85; }
+  .status-select:focus { outline: none; }
+  .status-select.s-online    { background-color: #d1fae5; color: #065f46; }
+  .status-select.s-ongoing   { background-color: #dbeafe; color: #1e40af; }
+  .status-select.s-pending   { background-color: #fef3c7; color: #92400e; }
+  .status-select.s-done      { background-color: #d1fae5; color: #065f46; }
+  .status-select.s-scheduled { background-color: #ede9fe; color: #5b21b6; }
+  .status-select.s-stalled   { background-color: #fee2e2; color: #991b1b; }
+  .status-select.s-other     { background-color: #f3f4f6; color: #374151; }
+
+  /* ── 操作按钮 ── */
+  .btn-primary-sm {
+    padding: 5px 13px; border: none; border-radius: 7px;
+    background: var(--primary); font-size: 12px; cursor: pointer;
+    color: #fff; font-weight: 600; transition: background .15s;
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  .btn-primary-sm:hover { background: #1a4bc4; }
+  .btn-secondary-sm {
+    padding: 5px 13px; border: 1.5px solid var(--border); border-radius: 7px;
+    background: var(--card); font-size: 12px; cursor: pointer;
+    color: var(--text-secondary); font-weight: 500; transition: all .15s;
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  .btn-secondary-sm:hover { border-color: var(--primary); color: var(--primary); }
+
+  /* 状态 select 在 modal 内的颜色 */
+  .modal-select.s-online    { background-color: #d1fae5; color: #065f46; border-color: #6ee7b7; }
+  .modal-select.s-ongoing   { background-color: #dbeafe; color: #1e40af; border-color: #93c5fd; }
+  .modal-select.s-pending   { background-color: #fef3c7; color: #92400e; border-color: #fcd34d; }
+  .modal-select.s-done      { background-color: #d1fae5; color: #065f46; border-color: #6ee7b7; }
+  .modal-select.s-scheduled { background-color: #ede9fe; color: #5b21b6; border-color: #c4b5fd; }
+  .modal-select.s-stalled   { background-color: #fee2e2; color: #991b1b; border-color: #fca5a5; }
+  .modal-select.s-other     { background-color: #f3f4f6; color: #374151; border-color: var(--border); }
+</style>
+</head>
+<body>
+
+<header class="page-header">
+  <span class="header-title">平台排期汇总 需求进度查询平台</span>
+  <div class="header-user" id="header-user">
+    <div class="header-user-trigger" id="header-user-trigger">
+      <span class="header-username" id="header-username"></span>
+      <span class="header-role-tag" id="header-role-tag"></span>
+      <svg class="header-chevron" width="12" height="12" viewBox="0 0 12 12" fill="none">
+        <path d="M2 4l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="user-dropdown" id="user-dropdown">
+      <div class="dropdown-item" id="dropdown-settings" style="display:none" onclick="openSettings()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z" stroke="currentColor" stroke-width="1.8"/></svg>
+        系统设置
+      </div>
+      <div class="dropdown-divider"></div>
+      <div class="dropdown-item danger" onclick="logout()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        退出登录
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <!-- 左侧导航 -->
+  <nav class="sidebar">
+    <button class="sidebar-home-btn" id="sidebar-home-btn" title="全部工作室本周动态">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+        <path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M9 22V12h6v10" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+      </svg>
+      全部工作室·本周动态
+    </button>
+    <button class="sidebar-home-btn" id="sidebar-my-btn" title="个人工作台">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+        <circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.8"/>
+        <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>
+      个人工作台
+    </button>
+    <div class="sidebar-label">工作室</div>
+    
+    <div class="nav-studio-group">
+      <div class="nav-studio" data-studio="摘星工作室">
+        <span class="nav-studio-icon" style="background:#6366f1">摘</span>
+        <span class="nav-studio-name">摘星工作室</span>
+        <span class="nav-studio-meta">
+          <span class="nav-count">40</span>
+          <svg class="nav-arrow" viewBox="0 0 10 10" fill="none">
+            <path d="M3 2l4 3-4 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+      </div>
+      <ul class="nav-games"><li class="nav-game" data-studio="摘星工作室" data-game="问道手游">
+        <span class="nav-game-dot"></span>
+        <span class="nav-game-name">问道手游</span>
+        <span class="nav-game-count">11</span>
+      </li><li class="nav-game" data-studio="摘星工作室" data-game="掌上问道">
+        <span class="nav-game-dot"></span>
+        <span class="nav-game-name">掌上问道</span>
+        <span class="nav-game-count">5</span>
+      </li><li class="nav-game" data-studio="摘星工作室" data-game="聚宝斋">
+        <span class="nav-game-dot"></span>
+        <span class="nav-game-name">聚宝斋</span>
+        <span class="nav-game-count">5</span>
+      </li><li class="nav-game" data-studio="摘星工作室" data-game="杖剑传说（国内&海外）">
+        <span class="nav-game-dot"></span>
+        <span class="nav-game-name">杖剑传说（国内&海外）</span>
+        <span class="nav-game-count">8</span>
+      </li><li class="nav-game" data-studio="摘星工作室" data-game="道友来挖宝">
+        <span class="nav-game-dot"></span>
+        <span class="nav-game-name">道友来挖宝</span>
+        <span class="nav-game-count">8</span>
+      </li><li class="nav-game" data-studio="摘星工作室" data-game="封神幻想世界">
+        <span class="nav-game-dot"></span>
+        <span class="nav-game-name">封神幻想世界</span>
+        <span class="nav-game-count">3</span>
+      </li></ul>
+    </div>
+
+    <div class="nav-studio-group">
+      <div class="nav-studio" data-studio="不二工作室">
+        <span class="nav-studio-icon" style="background:#0ea5e9">不</span>
+        <span class="nav-studio-name">不二工作室</span>
+        <span class="nav-studio-meta">
+          <span class="nav-count">14</span>
+          <svg class="nav-arrow" viewBox="0 0 10 10" fill="none">
+            <path d="M3 2l4 3-4 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+      </div>
+      <ul class="nav-games"><li class="nav-game" data-studio="不二工作室" data-game="问剑长生（国内&海外）">
+        <span class="nav-game-dot"></span>
+        <span class="nav-game-name">问剑长生（国内&海外）</span>
+        <span class="nav-game-count">3</span>
+      </li><li class="nav-game" data-studio="不二工作室" data-game="九牧之野">
+        <span class="nav-game-dot"></span>
+        <span class="nav-game-name">九牧之野</span>
+        <span class="nav-game-count">6</span>
+      </li><li class="nav-game" data-studio="不二工作室" data-game="一念逍遥（国内&海外）">
+        <span class="nav-game-dot"></span>
+        <span class="nav-game-name">一念逍遥（国内&海外）</span>
+        <span class="nav-game-count">5</span>
+      </li></ul>
+    </div>
+
+    <div class="nav-studio-group">
+      <div class="nav-studio" data-studio="INJOY工作室">
+        <span class="nav-studio-icon" style="background:#10b981">I</span>
+        <span class="nav-studio-name">INJOY工作室</span>
+        <span class="nav-studio-meta">
+          <span class="nav-count">5</span>
+          <svg class="nav-arrow" viewBox="0 0 10 10" fill="none">
+            <path d="M3 2l4 3-4 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+      </div>
+      <ul class="nav-games"><li class="nav-game" data-studio="INJOY工作室" data-game="杖剑传说（海外）">
+        <span class="nav-game-dot"></span>
+        <span class="nav-game-name">杖剑传说（海外）</span>
+        <span class="nav-game-count">3</span>
+      </li><li class="nav-game" data-studio="INJOY工作室" data-game="石油大亨（国内&海外）">
+        <span class="nav-game-dot"></span>
+        <span class="nav-game-name">石油大亨（国内&海外）</span>
+        <span class="nav-game-count">2</span>
+      </li></ul>
+    </div>
+
+    <div class="nav-studio-group">
+      <div class="nav-studio" data-studio="三重奏工作室">
+        <span class="nav-studio-icon" style="background:#f59e0b">三</span>
+        <span class="nav-studio-name">三重奏工作室</span>
+        <span class="nav-studio-meta">
+          <span class="nav-count">3</span>
+          <svg class="nav-arrow" viewBox="0 0 10 10" fill="none">
+            <path d="M3 2l4 3-4 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+      </div>
+      <ul class="nav-games"><li class="nav-game" data-studio="三重奏工作室" data-game="出动吧！库鲁">
+        <span class="nav-game-dot"></span>
+        <span class="nav-game-name">出动吧！库鲁</span>
+        <span class="nav-game-count">1</span>
+      </li><li class="nav-game" data-studio="三重奏工作室" data-game="奥比岛">
+        <span class="nav-game-dot"></span>
+        <span class="nav-game-name">奥比岛</span>
+        <span class="nav-game-count">2</span>
+      </li></ul>
+    </div>
+
+    <div class="nav-studio-group">
+      <div class="nav-studio" data-studio="吉趣社">
+        <span class="nav-studio-icon" style="background:#ef4444">吉</span>
+        <span class="nav-studio-name">吉趣社</span>
+        <span class="nav-studio-meta">
+          <span class="nav-count">1</span>
+          <svg class="nav-arrow" viewBox="0 0 10 10" fill="none">
+            <path d="M3 2l4 3-4 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+      </div>
+      <ul class="nav-games"><li class="nav-game" data-studio="吉趣社" data-game="技术基建-国内（外部需求）">
+        <span class="nav-game-dot"></span>
+        <span class="nav-game-name">技术基建-国内（外部需求）</span>
+        <span class="nav-game-count">1</span>
+      </li></ul>
+    </div>
+
+    <div class="nav-studio-group">
+      <div class="nav-studio" data-studio="技术中台基建类需求">
+        <span class="nav-studio-icon" style="background:#8b5cf6">技</span>
+        <span class="nav-studio-name">技术中台基建类需求</span>
+        <span class="nav-studio-meta">
+          <span class="nav-count">75</span>
+          <svg class="nav-arrow" viewBox="0 0 10 10" fill="none">
+            <path d="M3 2l4 3-4 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+      </div>
+      <ul class="nav-games"><li class="nav-game" data-studio="技术中台基建类需求" data-game="技术基建-国内（外部需求）">
+        <span class="nav-game-dot"></span>
+        <span class="nav-game-name">技术基建-国内（外部需求）</span>
+        <span class="nav-game-count">32</span>
+      </li><li class="nav-game" data-studio="技术中台基建类需求" data-game="技术基建-国内（內部需求）">
+        <span class="nav-game-dot"></span>
+        <span class="nav-game-name">技术基建-国内（內部需求）</span>
+        <span class="nav-game-count">27</span>
+      </li><li class="nav-game" data-studio="技术中台基建类需求" data-game="技术基建-海外（外部需求）">
+        <span class="nav-game-dot"></span>
+        <span class="nav-game-name">技术基建-海外（外部需求）</span>
+        <span class="nav-game-count">11</span>
+      </li><li class="nav-game" data-studio="技术中台基建类需求" data-game="技术基建-海外（内部需求）">
+        <span class="nav-game-dot"></span>
+        <span class="nav-game-name">技术基建-海外（内部需求）</span>
+        <span class="nav-game-count">5</span>
+      </li></ul>
+    </div>
+
+    <div class="nav-studio-group">
+      <div class="nav-studio" data-studio="用增需求">
+        <span class="nav-studio-icon" style="background:#ec4899">用</span>
+        <span class="nav-studio-name">用增需求</span>
+        <span class="nav-studio-meta">
+          <span class="nav-count">25</span>
+          <svg class="nav-arrow" viewBox="0 0 10 10" fill="none">
+            <path d="M3 2l4 3-4 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+      </div>
+      <ul class="nav-games"><li class="nav-game" data-studio="用增需求" data-game="用增-国内">
+        <span class="nav-game-dot"></span>
+        <span class="nav-game-name">用增-国内</span>
+        <span class="nav-game-count">17</span>
+      </li><li class="nav-game" data-studio="用增需求" data-game="用增-海外">
+        <span class="nav-game-dot"></span>
+        <span class="nav-game-name">用增-海外</span>
+        <span class="nav-game-count">8</span>
+      </li></ul>
+    </div>
+  </nav>
+
+  <!-- 主内容 -->
+  <main class="content">
+    <!-- 本周动态 -->
+    <div class="week-summary" id="week-summary">
+      <div class="summary-header" id="summary-toggle">
+        <div class="summary-header-left">
+          <span class="summary-header-title">本周动态</span>
+          <span class="summary-total" id="summary-total">0 条</span>
+        </div>
+        <span class="summary-toggle">
+          收起
+          <svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M2 3l3 4 3-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+      </div>
+      <div class="summary-body" id="summary-body"></div>
+    </div>
+
+    <!-- 筛选面板 -->
+    <div class="filter-panel" id="filter-panel">
+      <div class="filter-panel-top">
+        <span class="filter-panel-title">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M2 4h12M5 8h6M7 12h2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          筛选条件
+        </span>
+      </div>
+      <div class="filter-bar">
+        <div class="filter-group">
+          <span class="filter-label">工作室</span>
+          <select class="filter-select" id="f-studio">
+            <option value="">全部工作室</option><option value="摘星工作室">摘星工作室</option><option value="不二工作室">不二工作室</option><option value="INJOY工作室">INJOY工作室</option><option value="三重奏工作室">三重奏工作室</option><option value="吉趣社">吉趣社</option><option value="技术中台基建类需求">技术中台基建类需求</option><option value="用增需求">用增需求</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <span class="filter-label">游戏 / 项目</span>
+          <select class="filter-select" id="f-game">
+            <option value="">全部游戏</option><option value="问道手游">问道手游</option><option value="掌上问道">掌上问道</option><option value="聚宝斋">聚宝斋</option><option value="杖剑传说（国内&海外）">杖剑传说（国内&海外）</option><option value="道友来挖宝">道友来挖宝</option><option value="封神幻想世界">封神幻想世界</option><option value="问剑长生（国内&海外）">问剑长生（国内&海外）</option><option value="九牧之野">九牧之野</option><option value="一念逍遥（国内&海外）">一念逍遥（国内&海外）</option><option value="杖剑传说（海外）">杖剑传说（海外）</option><option value="石油大亨（国内&海外）">石油大亨（国内&海外）</option><option value="出动吧！库鲁">出动吧！库鲁</option><option value="奥比岛">奥比岛</option><option value="技术基建-国内（外部需求）">技术基建-国内（外部需求）</option><option value="技术基建-国内（內部需求）">技术基建-国内（內部需求）</option><option value="技术基建-海外（外部需求）">技术基建-海外（外部需求）</option><option value="技术基建-海外（内部需求）">技术基建-海外（内部需求）</option><option value="用增-国内">用增-国内</option><option value="用增-海外">用增-海外</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <span class="filter-label">提单人</span>
+          <select class="filter-select" id="f-submitter">
+            <option value="">全部提单人</option><option value="91-肖文琛">91-肖文琛</option><option value="蔡宸浩">蔡宸浩</option><option value="曹鹏">曹鹏</option><option value="曾文森">曾文森</option><option value="陈洁">陈洁</option><option value="陈禄发">陈禄发</option><option value="杜婕">杜婕</option><option value="段旭">段旭</option><option value="范洁敏">范洁敏</option><option value="方涛">方涛</option><option value="冯晓阳">冯晓阳</option><option value="高志威">高志威</option><option value="郭婉菁">郭婉菁</option><option value="侯钦瀚">侯钦瀚</option><option value="胡诗情">胡诗情</option><option value="黄天赐">黄天赐</option><option value="李文政">李文政</option><option value="李宣敬">李宣敬</option><option value="李逸欢">李逸欢</option><option value="林丽娟">林丽娟</option><option value="林联玮">林联玮</option><option value="林庆钿">林庆钿</option><option value="林雪">林雪</option><option value="林志伟">林志伟</option><option value="刘燕">刘燕</option><option value="刘阳">刘阳</option><option value="刘宇航">刘宇航</option><option value="聂小慧">聂小慧</option><option value="潘虹余">潘虹余</option><option value="彭思源">彭思源</option><option value="彭鑫尧">彭鑫尧</option><option value="钱智强">钱智强</option><option value="邱单娜">邱单娜</option><option value="兔力-陈勉">兔力-陈勉</option><option value="汪博">汪博</option><option value="王俊杰">王俊杰</option><option value="王统军">王统军</option><option value="王哲">王哲</option><option value="魏于博">魏于博</option><option value="温敏怡">温敏怡</option><option value="小新-李楠（lin4）">小新-李楠（lin4）</option><option value="肖长发">肖长发</option><option value="谢誉瑾">谢誉瑾</option><option value="徐浩">徐浩</option><option value="徐梓健">徐梓健</option><option value="杨晓婕">杨晓婕</option><option value="喻泽远">喻泽远</option><option value="张世鑫">张世鑫</option><option value="郑龙">郑龙</option><option value="郑少鹏">郑少鹏</option><option value="钟超平">钟超平</option><option value="周明哲">周明哲</option><option value="卓超">卓超</option><option value="卓奕敏">卓奕敏</option><option value="邹志鹏">邹志鹏</option><option value="Arik-曾富龙">Arik-曾富龙</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <span class="filter-label">状态</span>
+          <select class="filter-select" id="f-status">
+            <option value="">全部状态</option>
+            <option value="已上线">已上线</option>
+            <option value="待上线">待上线</option>
+            <option value="进行中">进行中</option>
+            <option value="已排期">已排期</option>
+            <option value="停滞">停滞</option>
+          </select>
+        </div>
+        <div class="search-group">
+          <span class="filter-label">搜索任务卡</span>
+          <div class="search-wrap">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><circle cx="6.5" cy="6.5" r="4.5" stroke="currentColor" stroke-width="1.7"/><path d="M10.5 10.5l3 3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+            <input type="text" class="filter-search" id="f-search" placeholder="输入任务卡名称关键词…">
+          </div>
+        </div>
+      </div>
+      <div class="filter-actions">
+        <button class="btn-primary-sm" id="btn-add">
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 1v10M1 6h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          新增记录
+        </button>
+        <button class="btn-secondary-sm" id="btn-import">
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2 9h8M6 1v6M3 4l3 3 3-3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          批量导入
+        </button>
+        <button class="filter-reset" id="btn-reset">清空筛选</button>
+        <span class="result-count" id="result-count"></span>
+      </div>
+    </div>
+
+    <!-- 历史已上线 -->
+    <div class="online-section collapsed" id="online-section" style="display:none">
+      <div class="online-section-header" id="online-section-toggle">
+        <div class="online-section-header-left">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" style="color:#059669"><path d="M22 11.08V12a10 10 0 11-5.93-9.14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M22 4L12 14.01l-3-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span class="online-section-title">历史已上线</span>
+          <span class="online-section-count" id="online-section-count">0 条</span>
+        </div>
+        <span class="online-section-toggle">
+          展开
+          <svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M2 3l3 4 3-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+      </div>
+      <div class="online-section-body" id="online-section-body"></div>
+    </div>
+
+    <!-- 卡片区 -->
+    <div id="cards-container"></div>
+  </main>
+</div>
+
+<!-- 异常情况详情弹出框 -->
+<div id="anomaly-popup"></div>
+
+<!-- 批量操作浮动栏 -->
+<div class="bulk-bar" id="bulk-bar">
+  <span class="bulk-bar-count">已选 <span id="bulk-count">0</span> 条</span>
+  <button class="btn-bulk-delete" id="btn-bulk-delete">删除选中</button>
+  <button class="btn-bulk-cancel" id="btn-bulk-cancel">取消选择</button>
+</div>
+<div class="modal-overlay" id="edit-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">编辑任务</span>
+      <button class="modal-close" id="modal-close-btn">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M1 1l12 12M13 1L1 13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-row" id="edit-new-fields" style="display:none">
+        <div class="modal-field">
+          <label>工作室</label>
+          <input type="text" class="modal-input" id="edit-studio" placeholder="如 摘星工作室">
+        </div>
+        <div class="modal-field">
+          <label>游戏 / 项目<span class="required-hint">（必填）</span></label>
+          <input type="text" class="modal-input required-input" id="edit-game" placeholder="如 问道手游">
+        </div>
+      </div>
+      <div class="modal-field" id="edit-submitter-field" style="display:none">
+        <label>提单人<span class="required-hint">（必填）</span></label>
+        <input type="text" class="modal-input required-input" id="edit-submitter-input" placeholder="姓名">
+      </div>
+      <div class="modal-field">
+        <label>任务卡名称<span class="required-hint">（必填）</span></label>
+        <input type="text" class="modal-input required-input" id="edit-task">
+      </div>
+      <div class="modal-field">
+        <label>链接<span class="required-hint">（必填）</span></label>
+        <input type="text" class="modal-input required-input" id="edit-link" placeholder="https://…">
+      </div>
+      <div class="modal-field">
+        <label>状态</label>
+        <select class="modal-select" id="edit-status">
+          <option value="已上线">已上线</option>
+          <option value="进行中">进行中</option>
+          <option value="已排期">已排期</option>
+          <option value="待排期">待排期</option>
+          <option value="暂未排期">暂未排期</option>
+          <option value="已完成">已完成</option>
+          <option value="停滞">停滞</option>
+        </select>
+      </div>
+      <div class="modal-field">
+        <label>本周进展</label>
+        <textarea class="modal-textarea" id="edit-update"></textarea>
+      </div>
+      <div class="modal-row">
+        <div class="modal-field">
+          <label>进度更新时间</label>
+          <input type="date" class="modal-input" id="edit-updatedate">
+        </div>
+        <div class="modal-field">
+          <label>期望完成时间</label>
+          <input type="date" class="modal-input" id="edit-expect">
+        </div>
+        <div class="modal-field">
+          <label>发版时间</label>
+          <input type="date" class="modal-input" id="edit-eta">
+        </div>
+      </div>
+      <div class="modal-field">
+        <label>异常情况</label>
+        <textarea class="modal-textarea" id="edit-anomaly" style="min-height:52px"></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" id="modal-cancel-btn">取消</button>
+      <button class="btn-save" id="modal-save-btn">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 批量导入 Modal -->
+<div class="modal-overlay" id="import-modal">
+  <div class="modal" style="width:680px">
+    <div class="modal-header">
+      <span class="modal-title">批量导入数据</span>
+      <button class="modal-close" id="import-close-btn">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M1 1l12 12M13 1L1 13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-field">
+        <label>粘贴 JSON 数据（数组格式，每条记录包含 studio/game/task/link/submitter/status/update/expect/eta/anomaly 字段）</label>
+        <textarea class="modal-textarea" id="import-json" style="min-height:200px;font-family:monospace;font-size:12px" placeholder='[{"studio":"摘星工作室","game":"问道手游","task":"[任务卡]示例","link":"","submitter":"张三","status":"进行中","update":"开发中","expect":"2026.04.30","eta":"2026.05.01","anomaly":"无"}]'></textarea>
+      </div>
+      <div id="import-preview" style="font-size:12px;color:var(--text-muted);margin-top:4px"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" id="import-cancel-btn">取消</button>
+      <button class="btn-secondary-sm" id="import-parse-btn" style="margin-right:4px">解析预览</button>
+      <button class="btn-save" id="import-confirm-btn">确认导入</button>
+    </div>
+  </div>
+</div>
+
+<!-- ─── 登录界面 ─── -->
+<div class="login-overlay" id="login-overlay">
+  <div class="login-card">
+    <div class="login-head">
+      <div class="login-head-title">技术中台 · 周进度报告</div>
+      <div class="login-head-sub">请使用您的账号登录</div>
+    </div>
+    <div class="login-field">
+      <label>账号</label>
+      <input type="text" class="login-input" id="login-username" placeholder="飞书名（例：王星宇）" autocomplete="username">
+    </div>
+    <div class="login-field">
+      <label>密码</label>
+      <input type="password" class="login-input" id="login-password" placeholder="请输入密码" autocomplete="current-password">
+    </div>
+    <label class="login-remember">
+      <input type="checkbox" id="login-remember"> 记住账号密码
+    </label>
+    <div class="login-error" id="login-error"></div>
+    <button class="btn-login" onclick="doLogin()">登 录</button>
+    <div class="login-hint">初始密码：123456</div>
+  </div>
+</div>
+
+<!-- ─── 系统设置弹窗 ─── -->
+<div class="settings-overlay" id="settings-overlay" style="display:none">
+  <div class="settings-modal">
+    <div class="settings-modal-hd">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" style="color:var(--primary);flex-shrink:0">
+        <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/>
+        <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z" stroke="currentColor" stroke-width="1.8"/>
+      </svg>
+      <span class="settings-modal-title">系统设置</span>
+      <button class="modal-close" onclick="closeSettings()">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M1 1l12 12M13 1L1 13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="settings-tabs">
+      <div class="settings-tab active">用户与角色</div>
+    </div>
+    <div class="settings-toolbar">
+      <input type="text" class="settings-search" id="settings-search" placeholder="搜索用户名…">
+      <button class="btn-primary-sm" onclick="openAddUserPrompt()">
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 1v10M1 6h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        添加用户
+      </button>
+    </div>
+    <div class="settings-body">
+      <table class="settings-table">
+        <thead><tr>
+          <th style="width:40%">用户</th>
+          <th style="width:28%">角色权限</th>
+          <th>操作</th>
+        </tr></thead>
+        <tbody id="settings-tbody"></tbody>
+      </table>
+    </div>
+    <div class="settings-footer">共 <span id="settings-user-count">0</span> 个用户 &nbsp;·&nbsp; 默认密码 123456 &nbsp;·&nbsp; 管理员初始密码 admin123</div>
+  </div>
+</div>
+
+<!-- ─── 修改密码弹窗 ─── -->
+<script>
+const ALL_DATA = [
+  {
+    "studio": "摘星工作室",
+    "game": "问道手游",
+    "task": "[任务卡]【问道手游】-运营后台新增公告种类-20260403",
+    "link": "https://leiting.feishu.cn/docx/Wjz8dbuWholKY4x3mpMcdAEEnrd",
+    "submitter": "郑龙",
+    "avatar": "",
+    "status": "已上线",
+    "update": "2026.04.09已上线",
+    "updateDate": "2026.04.09",
+    "expect": "2026.04.10",
+    "eta": "2026.04.09",
+    "anomaly": "无"
+  },
+  {
+    "studio": "摘星工作室",
+    "game": "问道手游",
+    "task": "[任务卡]【问道手游】-十周年节点历史充值提供-20260317",
+    "link": "https://leiting.feishu.cn/docx/WtOPdjCt9owVEcxFgiJcyxzHnid",
+    "submitter": "郑龙",
+    "avatar": "",
+    "status": "已上线",
+    "update": "1、2026.04.08已上线；\n2、该需求是先发版，后验收，产品&中台测试验收中，预计2026.04.10完成验收",
+    "updateDate": "2026.04.08",
+    "expect": "2026.03.27",
+    "eta": "2026.04.08",
+    "anomaly": "无"
+  },
+  {
+    "studio": "摘星工作室",
+    "game": "问道手游",
+    "task": "[任务卡]【问道手游】-网站对应游戏正式环境联调验收优化-20260312",
+    "link": "https://leiting.feishu.cn/docx/FvVldSnLKorA1Ax9nxpc13Vsnlf",
+    "submitter": "陈洁",
+    "avatar": "",
+    "status": "已上线",
+    "update": "2026.04.07已上线",
+    "updateDate": "2026.04.08",
+    "expect": "2026.04.03",
+    "eta": "2026.04.07",
+    "anomaly": "无"
+  },
+  {
+    "studio": "摘星工作室",
+    "game": "问道手游",
+    "task": "[任务卡]【问道手游】-固定队加载优化-20260401",
+    "link": "https://leiting.feishu.cn/docx/PzRSd3TgNoZSJ0xh8WIcgC83nf0",
+    "submitter": "陈洁",
+    "avatar": "",
+    "status": "已上线",
+    "update": "2026.03.31已上线",
+    "updateDate": "2026.04.03",
+    "expect": "2026.03.31",
+    "eta": "2026.03.31",
+    "anomaly": "无"
+  },
+  {
+    "studio": "摘星工作室",
+    "game": "问道手游",
+    "task": "[任务卡]【问道手游】-三端支持本地推送功能-20260227",
+    "link": "https://leiting.feishu.cn/docx/QVfsdhSAZoUBf1xuiocct9NjnQe",
+    "submitter": "郑少鹏",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、客户端开发自测中\n2、测试待排期",
+    "updateDate": "2026.04.09",
+    "expect": "2026.03.31",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "摘星工作室",
+    "game": "问道手游",
+    "task": "[任务卡]【问道手游】-10周年主播投票PK网页需求-20260305",
+    "link": "https://leiting.feishu.cn/docx/GsJ3dKILuouiPix8WSrckuhjnVh",
+    "submitter": "陈洁",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、产品验收中\n2、预计2026.04.17上线",
+    "updateDate": "2026.04.09",
+    "expect": "2026.04.08",
+    "eta": "2026.04.17",
+    "anomaly": "无"
+  },
+  {
+    "studio": "摘星工作室",
+    "game": "问道手游",
+    "task": "[任务卡]【问道手游】-10周年赛事专题页H5-20260316",
+    "link": "https://leiting.feishu.cn/docx/V8ABdEsNsogrE0xyDqOcS2G0nLb",
+    "submitter": "卓奕敏",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、开发中；\n2、测试排期待确认",
+    "updateDate": "2026.04.09",
+    "expect": "2026.04.17",
+    "eta": "2026.04.14",
+    "anomaly": "无"
+  },
+  {
+    "studio": "摘星工作室",
+    "game": "问道手游",
+    "task": "[任务卡]【问道手游】-10周年预约专题-20260205",
+    "link": "https://leiting.feishu.cn/docx/O4BvdPxAQoxIQrxiGKEcynKSnid",
+    "submitter": "陈洁",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、开发已完成，测试验收中，预计2026.03.31验收完成；\n2、技术中台配合压测中，4月10日压测完成；\n3、预计2026.04.10上线",
+    "updateDate": "2026.03.26",
+    "expect": "2026.03.05",
+    "eta": "2026.04.10",
+    "anomaly": "无"
+  },
+  {
+    "studio": "摘星工作室",
+    "game": "问道手游",
+    "task": "[任务卡]【问道手游】-10周年周年宠小游戏需求-20260302",
+    "link": "https://leiting.feishu.cn/docx/S6lJdL7G8ow71LxyP78c7M7Fnee",
+    "submitter": "聂小慧",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、开发完成；\n2、技术中台配合压测，工期：2026.03.19~2026.04.17",
+    "updateDate": "2026.03.26",
+    "expect": "2026.03.05",
+    "eta": "预计2026年4月13日",
+    "anomaly": "无"
+  },
+  {
+    "studio": "摘星工作室",
+    "game": "问道手游",
+    "task": "[任务卡]【问道手游】-赛事相关数据接口封装需求-20260228",
+    "link": "https://leiting.feishu.cn/docx/Qdk6dFxTaoP5yYx8ivKcOFTrnUg",
+    "submitter": "曹鹏",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、服务端接口已提供，需求转需求方自测",
+    "updateDate": "2026.03.23",
+    "expect": "2026.03.12",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "摘星工作室",
+    "game": "问道手游",
+    "task": "[任务卡]【问道手游】-十周年-十年纪事需求-20260128",
+    "link": "https://leiting.feishu.cn/docx/YSXwd2cjeoKaGcxcpxScJ17anlg",
+    "submitter": "陈洁",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、产品验收中；\n2、压测已完成；\n3、预计2026.04.20上线",
+    "updateDate": "2026.03.18",
+    "expect": "2026.04.20",
+    "eta": "2026.04.20",
+    "anomaly": "无"
+  },
+  {
+    "studio": "摘星工作室",
+    "game": "问道手游",
+    "task": "[任务卡]【问道手游】-不等价查证工具需求-20251230",
+    "link": "https://leiting.feishu.cn/docx/ZgYXdhpMdowvwwxoQscctO1cnOG",
+    "submitter": "李文政",
+    "avatar": "",
+    "status": "已排期",
+    "update": "1、服务端已排期，工期：2026.04.08~2026.04.17；\n2、前端组待排期",
+    "updateDate": "2026.03.24",
+    "expect": "2026.02.06",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "摘星工作室",
+    "game": "掌上问道",
+    "task": "[任务卡]【掌上问道】-v2.25.1-UI调整-20260408",
+    "link": "https://leiting.feishu.cn/wiki/VDyvwh1aRiSQqfkyxahc6aronEd",
+    "submitter": "郭婉菁",
+    "avatar": "",
+    "status": "已上线",
+    "update": "2026.04.08已完成（无需发布）",
+    "updateDate": "2026.04.09",
+    "expect": "2026.04.08",
+    "eta": "2026.04.08",
+    "anomaly": "无"
+  },
+  {
+    "studio": "摘星工作室",
+    "game": "掌上问道",
+    "task": "[任务卡]【掌上问道】-登录接口迁移-20260306",
+    "link": "https://leiting.feishu.cn/docx/E3jrd9XdOo4QASxuIWec2Eownsd",
+    "submitter": "潘虹余",
+    "avatar": "",
+    "status": "已上线",
+    "update": "2026.04.08已上线",
+    "updateDate": "2026.04.08",
+    "expect": "2026.03.31",
+    "eta": "2026.03.27",
+    "anomaly": "无"
+  },
+  {
+    "studio": "摘星工作室",
+    "game": "掌上问道",
+    "task": "[任务卡]【掌上问道】-七鱼验证token调用需求-20260228",
+    "link": "https://leiting.feishu.cn/docx/DMpGd7OKfoMVfLxxd0Bcykvxnif",
+    "submitter": "郭婉菁",
+    "avatar": "",
+    "status": "已上线",
+    "update": "2026.04.03已上线",
+    "updateDate": "2026.04.03",
+    "expect": "2026.03.13",
+    "eta": "2026.04.03",
+    "anomaly": "无"
+  },
+  {
+    "studio": "摘星工作室",
+    "game": "掌上问道",
+    "task": "[任务卡]【掌上问道】-v2.25.1需求（UI+开发）-20260302",
+    "link": "https://leiting.feishu.cn/docx/PfGydlUdOos5J9xIDaucNhzSnZd",
+    "submitter": "郭婉菁",
+    "avatar": "",
+    "status": "已上线",
+    "update": "2026.04.02已上线",
+    "updateDate": "2026.04.03",
+    "expect": "2026.04.09",
+    "eta": "2026.04.02",
+    "anomaly": "无"
+  },
+  {
+    "studio": "摘星工作室",
+    "game": "掌上问道",
+    "task": "[任务卡]【掌上问道】-10周年抽奖转盘人拉人页面复用-20260317",
+    "link": "https://my.feishu.cn/docx/SeHwdyT6to6t1oxdcDXcEIjenKd",
+    "submitter": "谢誉瑾",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、开发已完成\n2、测试验收中，工期：2026.04.07~2026.04.07",
+    "updateDate": "2026.04.08",
+    "expect": "2026.04.20",
+    "eta": "2026.04.20",
+    "anomaly": "无"
+  },
+  {
+    "studio": "摘星工作室",
+    "game": "聚宝斋",
+    "task": "[任务卡]【聚宝斋】3月优化需求汇总-20260319",
+    "link": "https://my.feishu.cn/wiki/NFZpwnvodiyaQIkxRcac3l9nnKa",
+    "submitter": "杨晓婕",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、前端组开发中，待服务端排期后进行联调\n2、服务端待排期；\n3、测试待服务端排期后排期",
+    "updateDate": "2026.04.09",
+    "expect": "2026.04.03",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "摘星工作室",
+    "game": "聚宝斋",
+    "task": "[任务卡]【聚宝斋】-3月优化需求汇总（需求一）-20260327",
+    "link": "https://my.feishu.cn/wiki/VF0iw9nCJiEURok8WnpcWcHXnnf",
+    "submitter": "杨晓婕",
+    "avatar": "",
+    "status": "进行中",
+    "update": "开发已完成，测试待排期",
+    "updateDate": "2026.04.09",
+    "expect": "2026.04.17",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "摘星工作室",
+    "game": "聚宝斋",
+    "task": "[任务卡]【聚宝斋】-回归玩家选号推荐方案-20251113",
+    "link": "https://leiting.feishu.cn/docx/XhXDdSipuo96XwxhpDZcDqA6nIg",
+    "submitter": "杨晓婕",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、开发已完成；\n2、测试已排期，工期：2026.04.10~2026.04.21",
+    "updateDate": "2026.04.09",
+    "expect": "2026.03.31",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "摘星工作室",
+    "game": "聚宝斋",
+    "task": "[任务卡]【聚宝斋】-12月需求汇总1225（需求四）-20251230",
+    "link": "https://leiting.feishu.cn/docx/CpKOdLP3KoCJiDxmpItczR1HnEb",
+    "submitter": "杨晓婕",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、需求方需求暂未敲定，测试无法进行验收，验收暂停\n2、发版时间待评估",
+    "updateDate": "2026.03.12",
+    "expect": "2026.04.01",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "摘星工作室",
+    "game": "聚宝斋",
+    "task": "【聚宝斋】主流程预警补齐P2",
+    "link": "https%3A%2F%2Fleiting.feishu.cn%2Fdocx%2FBnSvdrAjmoaQQUxn2V6c95UrnLo",
+    "submitter": "段旭",
+    "avatar": "",
+    "status": "进行中",
+    "update": "开发已完成，改需求方自测",
+    "updateDate": "2025.12.24",
+    "expect": "2025.11.30",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "摘星工作室",
+    "game": "杖剑传说（国内&海外）",
+    "task": "[任务卡]【杖剑传说】-云抖小SDK升级+一体化接口封装-20260304",
+    "link": "https://leiting.feishu.cn/docx/A3R3dozXxoYRagxHPGfcGoPJncf",
+    "submitter": "郑少鹏",
+    "avatar": "",
+    "status": "已上线",
+    "update": "2026.04.07已上线",
+    "updateDate": "2026.04.07",
+    "expect": "2026.04.03",
+    "eta": "2026.04.07",
+    "anomaly": "无"
+  },
+  {
+    "studio": "摘星工作室",
+    "game": "杖剑传说（国内&海外）",
+    "task": "[任务卡]【杖剑传说（国内）】-iOS接入苹果兑换码功能测试-20260326",
+    "link": "https://my.feishu.cn/wiki/Qtqbwy2hSitLTMkCs6mcKZMnnaf",
+    "submitter": "林庆钿",
+    "avatar": "",
+    "status": "已上线",
+    "update": "2026.03.27已完成（无需发布）",
+    "updateDate": "2026.03.27",
+    "expect": "2026.03.26",
+    "eta": "2026.03.27",
+    "anomaly": "无"
+  },
+  {
+    "studio": "摘星工作室",
+    "game": "杖剑传说（国内&海外）",
+    "task": "[任务卡]【杖剑传说】-处罚接口新增到平台配置-20260112",
+    "link": "https://leiting.feishu.cn/docx/SKIJdsoosoW8GaxUdhQc5RX2nhh",
+    "submitter": "徐浩",
+    "avatar": "",
+    "status": "已上线",
+    "update": "2026.03.26已上线",
+    "updateDate": "2026.03.26",
+    "expect": "2026.01.19",
+    "eta": "2026.03.26",
+    "anomaly": "无"
+  },
+  {
+    "studio": "摘星工作室",
+    "game": "杖剑传说（国内&海外）",
+    "task": "[任务卡]【杖剑传说】-一体化SDK鸿蒙支持商店跳转-20260304",
+    "link": "https://leiting.feishu.cn/docx/SzlrdBcDMokvlGxtsumcjPtmnIc",
+    "submitter": "郑少鹏",
+    "avatar": "",
+    "status": "已上线",
+    "update": "2026.03.24已完成（无需发布）",
+    "updateDate": "2026.03.24",
+    "expect": "2026.03.20",
+    "eta": "2026.03.24",
+    "anomaly": "无"
+  },
+  {
+    "studio": "摘星工作室",
+    "game": "杖剑传说（国内&海外）",
+    "task": "[任务卡]【杖剑传说（国内）】-2v2挑战赛压测需求-20260302",
+    "link": "https://leiting.feishu.cn/docx/ILXDdzV92oUubXxWgaDcFDE9nkc",
+    "submitter": "蔡宸浩",
+    "avatar": "",
+    "status": "已上线",
+    "update": "2026.03.20已完成（无需发布）",
+    "updateDate": "2026.03.20",
+    "expect": "2026.03.20",
+    "eta": "2026.03.20",
+    "anomaly": "无"
+  },
+  {
+    "studio": "摘星工作室",
+    "game": "杖剑传说（国内&海外）",
+    "task": "[任务卡]【杖剑传说（欧美）】-低价币种内购限制-20260325",
+    "link": "https://leiting.feishu.cn/docx/ALeQd84ljosZAIxhUEfcVIyvnAb",
+    "submitter": "林志伟",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、服务端开发中，预计2026.04.10开发完成；\n2、客户端待排期；\n3、测试待客户端排期后排期",
+    "updateDate": "2026.04.09",
+    "expect": "2026.04.30",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "摘星工作室",
+    "game": "杖剑传说（国内&海外）",
+    "task": "[任务卡]杖剑传说-一周年旅行人拉人H5产品需求文档-20260319",
+    "link": "https://my.feishu.cn/wiki/AlaBw5gVaiWZJykXa1JcCvnTnrg",
+    "submitter": "聂小慧",
+    "avatar": "",
+    "status": "进行中",
+    "update": "开发中，工期：2026.04.01~2026.04.21",
+    "updateDate": "2026.04.02",
+    "expect": "2026.04.30",
+    "eta": "2026.04.30",
+    "anomaly": "无"
+  },
+  {
+    "studio": "摘星工作室",
+    "game": "杖剑传说（国内&海外）",
+    "task": "[任务卡]【杖剑传说】-通用版交易平台-商品详情优化-20260310",
+    "link": "https://leiting.feishu.cn/docx/MHjfdwfI4ohYs5xKqN7csZmLnMg",
+    "submitter": "范洁敏",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、前端组技术方案已出，待与研发进行确认后评估是否进入正式开发",
+    "updateDate": "2026.03.24",
+    "expect": "2026.04.30",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "摘星工作室",
+    "game": "杖剑传说（国内&海外）",
+    "task": "【测试用例】《杖剑传说（韩国）》接入JoyBoxSDK（首次接入） -20260105",
+    "link": "https://leiting.feishu.cn/wiki/S90zwt0tHiiFk3kJ97ycoxConsc",
+    "submitter": "李宣敬",
+    "avatar": "",
+    "status": "进行中",
+    "update": "验收已完成，待研发修复bug后进行回归，修复时间待@李宣敬同步\n【汇总Buglist】杖剑传说（韩国） \nps:删档付费测试预计延期至春节后",
+    "updateDate": "2026.02.04",
+    "expect": "2026.01.09",
+    "eta": "2026.01.09",
+    "anomaly": "无"
+  },
+  {
+    "studio": "摘星工作室",
+    "game": "道友来挖宝",
+    "task": "[任务卡]【抖店发货系统】-道友兼容抖音小游戏下单+杖剑传说兼容云抖小下单-20260302",
+    "link": "https://leiting.feishu.cn/docx/S8oId1zIioCNTjxwmHJcikGGnlb",
+    "submitter": "兔力-陈勉",
+    "avatar": "",
+    "status": "已上线",
+    "update": "2026.04.08已上线",
+    "updateDate": "2026.04.08",
+    "expect": "2026.03.20",
+    "eta": "2026.04.08",
+    "anomaly": "无"
+  },
+  {
+    "studio": "摘星工作室",
+    "game": "道友来挖宝",
+    "task": "[任务卡]【道友来挖宝】-通用GM-充值字段相关优化（SDK订单表汇算版本）-20260302",
+    "link": "https://leiting.feishu.cn/docx/Tgb5dNjLioN13MxcxHycNADmnKh",
+    "submitter": "小新-李楠（lin4）",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、服务端开发中，工期：2026.04.10~2026.04.10；\n2、测试待排期",
+    "updateDate": "2026.04.10",
+    "expect": "2026.03.17",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "摘星工作室",
+    "game": "道友来挖宝",
+    "task": "【测试用例】【道友来挖宝】抖音小游戏-接入小游戏SDK（首次接入）-20260324",
+    "link": "https://leiting.feishu.cn/wiki/SOmvwpuzQiqBUzkkwqGcTSxpnNg?sheet=mi3XNb&table=tblCw7pK4DqjuLwR&view=vewGGGBHfC",
+    "submitter": "王俊杰",
+    "avatar": "",
+    "status": "进行中",
+    "update": "待研发修复问题后回归验收",
+    "updateDate": "2026.04.09",
+    "expect": "2026.03.27",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "摘星工作室",
+    "game": "道友来挖宝",
+    "task": "[任务卡]【道友来挖宝】-误操作恢复字段优化-20260127",
+    "link": "https://leiting.feishu.cn/docx/HI7Kdo0NqoK7AmxSX3McdXs8nrd",
+    "submitter": "陈禄发",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、服务端开发完成；\n2、前端开发中，预计4月9日开发完成",
+    "updateDate": "2026.04.09",
+    "expect": "2026.03.26",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "摘星工作室",
+    "game": "道友来挖宝",
+    "task": "[任务卡]【道友来挖宝】-一周年挖宝小游戏H5-20260313",
+    "link": "https://leiting.feishu.cn/docx/PNuidpjNJou2hYxwqMacJmslnBc",
+    "submitter": "聂小慧",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、开发中，工期：2026.04.07~2026.04.30；\n2、测试已排期，工期：2026.05.06~2026.05.15",
+    "updateDate": "2026.04.08",
+    "expect": "2026.05.15",
+    "eta": "2026.05.15",
+    "anomaly": "无"
+  },
+  {
+    "studio": "摘星工作室",
+    "game": "道友来挖宝",
+    "task": "[任务卡]【道友来挖宝】-网页登录组件增加自动注册sid开关-20260311",
+    "link": "https://leiting.feishu.cn/docx/ZuWkdo8Zror7fRxbN5acnf8Cned",
+    "submitter": "聂小慧",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、服务端开发已完成；\n2、测试待排期",
+    "updateDate": "2026.03.26",
+    "expect": "2026.04.20",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "摘星工作室",
+    "game": "道友来挖宝",
+    "task": "[任务卡]【道友来挖宝】-解绑相关功能工作量盘点与调研-20260116",
+    "link": "https://leiting.feishu.cn/docx/DtXndaJMNoVHxTxFcR2cQRJZnsh",
+    "submitter": "范洁敏",
+    "avatar": "",
+    "status": "进行中",
+    "update": "开发已完成调研，产品评审中",
+    "updateDate": "2026.03.27",
+    "expect": "2026.02.05",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "摘星工作室",
+    "game": "道友来挖宝",
+    "task": "[任务卡]【道友来挖宝】-抖音小游戏接入客服分流需求-20260310",
+    "link": "https://leiting.feishu.cn/docx/Svd2dE0YaoLrn6xAxXPca7aPnkd",
+    "submitter": "王俊杰",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、开发进行中，预计2026.04.02开发完成；\n2、测试已排期，工期：2026.04.07~2026.04.14；\n3、2026.04.14上线",
+    "updateDate": "2026.03.26",
+    "expect": "2026.03.20",
+    "eta": "2026.04.14",
+    "anomaly": "无"
+  },
+  {
+    "studio": "摘星工作室",
+    "game": "封神幻想世界",
+    "task": "【测试用例】《封神幻想世界（鸿蒙）》（非首次接入）-20260324",
+    "link": "https://leiting.feishu.cn/wiki/CGWcwtbFriMrlTkeUIGcpMfmnXb?sheet=ZZXFgs",
+    "submitter": "刘宇航",
+    "avatar": "",
+    "status": "已上线",
+    "update": "2026.03.27完成验收",
+    "updateDate": "2026.04.02",
+    "expect": "2026.03.27",
+    "eta": "2026.03.27",
+    "anomaly": "无"
+  },
+  {
+    "studio": "摘星工作室",
+    "game": "封神幻想世界",
+    "task": "[任务卡]【封神幻想世界】-VIP页面增加会员等级进度-20260313",
+    "link": "https://leiting.feishu.cn/docx/YhdDd7DmpoqIlUxRjzncvEc8n4e",
+    "submitter": "李逸欢",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、开发进行中，待与服务端排期后进行联调\n2、测试待排期",
+    "updateDate": "2026.04.09",
+    "expect": "2026.04.10",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "不二工作室",
+    "game": "问剑长生（国内&海外）",
+    "task": "[任务卡]【问剑长生】-GM工具日志查询调整-20260323",
+    "link": "https://my.feishu.cn/wiki/AM4cwaMhuixt9kk6KJocwPRCnKf",
+    "submitter": "曾文森",
+    "avatar": "",
+    "status": "已上线",
+    "update": "2026.04.03已上线",
+    "updateDate": "2026.04.03",
+    "expect": "2026.03.20",
+    "eta": "2026.04.03",
+    "anomaly": "无"
+  },
+  {
+    "studio": "不二工作室",
+    "game": "问剑长生（国内&海外）",
+    "task": "[任务卡]【问剑长生】-通用GM接入导出json数据功能-20260106",
+    "link": "https://leiting.feishu.cn/docx/M3nGdfbtko1WvnxDgm7cVH2PnDf",
+    "submitter": "刘阳",
+    "avatar": "",
+    "status": "已上线",
+    "update": "2026.04.03已上线",
+    "updateDate": "2026.04.03",
+    "expect": "2026.01.23",
+    "eta": "2026.04.03",
+    "anomaly": "无"
+  },
+  {
+    "studio": "不二工作室",
+    "game": "问剑长生（国内&海外）",
+    "task": "[任务卡]【问剑长生（国内）】-一体化工程更新（iOS 升级到3.4.7）-20260321",
+    "link": "https://my.feishu.cn/wiki/Gl67wBM8ai5wySksk1zcg7LAnEf",
+    "submitter": "郑少鹏",
+    "avatar": "",
+    "status": "已上线",
+    "update": "2026.03.24已完成（无需发布）",
+    "updateDate": "2026.03.25",
+    "expect": "2026.03.18",
+    "eta": "2026.03.24",
+    "anomaly": "无"
+  },
+  {
+    "studio": "不二工作室",
+    "game": "问剑长生（国内&海外）",
+    "task": "[任务卡]【问剑长生】-AI机器人模型加群调研需求-20251120",
+    "link": "https://leiting.feishu.cn/docx/Ea4EdX5z1oJp0lxB7h8cOAg2ndf",
+    "submitter": "彭思源",
+    "avatar": "",
+    "status": "进行中",
+    "update": "开发进行中，工期：2026.04.20~2026.04.24",
+    "updateDate": "2026.04.09",
+    "expect": "2025.12.20",
+    "eta": "2026.04.24",
+    "anomaly": "无"
+  },
+  {
+    "studio": "不二工作室",
+    "game": "九牧之野",
+    "task": "[任务卡]【九牧之野】-官方wiki站点-20260317",
+    "link": "https://leiting.feishu.cn/docx/DeRMdM10vouCBtx70ggcarNTnQb",
+    "submitter": "李逸欢",
+    "avatar": "",
+    "status": "已上线",
+    "update": "2026.03.26已上线",
+    "updateDate": "2026.03.26",
+    "expect": "2026.03.20",
+    "eta": "2026.03.26",
+    "anomaly": "无"
+  },
+  {
+    "studio": "不二工作室",
+    "game": "九牧之野",
+    "task": "[任务卡]【社区小程序】-九牧之野预备盟2.0-20260320",
+    "link": "https://my.feishu.cn/wiki/YNbiwnJpdioE7xkJpf6covFJnAd",
+    "submitter": "李逸欢",
+    "avatar": "",
+    "status": "进行中",
+    "update": "测试验收中，预计2026.04.10验收完成",
+    "updateDate": "2026.04.09",
+    "expect": "2026.04.10",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "不二工作室",
+    "game": "九牧之野",
+    "task": "[任务卡]【社区小程序】-九牧之野预备抽卡2.0-20260320",
+    "link": "https://my.feishu.cn/wiki/H005wc2cfikrmYkeDavcVWMfnqb",
+    "submitter": "李逸欢",
+    "avatar": "",
+    "status": "进行中",
+    "update": "测试验收中，预计2026.04.10验收完成",
+    "updateDate": "2026.04.09",
+    "expect": "2026.04.10",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "不二工作室",
+    "game": "九牧之野",
+    "task": "[任务卡]【九牧之野】-华为商推智能分包归因上报-20260205",
+    "link": "https://leiting.feishu.cn/docx/NAkWd327volAX6x82UAc80zwnse",
+    "submitter": "林雪",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、客户端开发已完成；\n2、测试重启验收，工期：2026.04.08~2026.04.12；\n3、2026.04.14发版",
+    "updateDate": "2026.04.09",
+    "expect": "2026.03.15",
+    "eta": "2026.04.14",
+    "anomaly": "无"
+  },
+  {
+    "studio": "不二工作室",
+    "game": "九牧之野",
+    "task": "[任务卡]【简易版交易平台】-九牧之野上架交易平台-20250728",
+    "link": "https://leiting.feishu.cn/docx/DvBtdNjS4om8wOxMXIicZgDWnZf",
+    "submitter": "喻泽远",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、开发已完成；\n2、测试验收中，完成时间待重新评估",
+    "updateDate": "2026.03.26",
+    "expect": "2025.10.15",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "不二工作室",
+    "game": "九牧之野",
+    "task": "[任务卡]【九牧之野】-通用GM补充映射-20260202",
+    "link": "https://leiting.feishu.cn/docx/MEbLdKXKroefDfxAjXIcTcLlntK",
+    "submitter": "周明哲",
+    "avatar": "",
+    "status": "已排期",
+    "update": "1、服务端已排期，工期：2026.04.09~2026.04.09",
+    "updateDate": "2026.04.08",
+    "expect": "2026.02.07",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "不二工作室",
+    "game": "一念逍遥（国内&海外）",
+    "task": "[任务卡]【测试用例】-《一念逍遥》（国内）鸿蒙-非全量测试-20260401",
+    "link": "https://leiting.feishu.cn/docx/Sfa3d37Zro39RmxstGTczfclnJd",
+    "submitter": "郑少鹏",
+    "avatar": "",
+    "status": "已上线",
+    "update": "2026.04.08已完成（无需发布）",
+    "updateDate": "2026.04.09",
+    "expect": "2026.04.03",
+    "eta": "2026.04.09",
+    "anomaly": "无"
+  },
+  {
+    "studio": "不二工作室",
+    "game": "一念逍遥（国内&海外）",
+    "task": "[任务卡]【测试用例】-《一念逍遥（欧美）-Android》升级JoyBoxSDK（非首次接入）-20260401",
+    "link": "https://leiting.feishu.cn/docx/CBtQdI1H7oXeKtxnnu1cMKbgnWf",
+    "submitter": "郑少鹏",
+    "avatar": "",
+    "status": "已上线",
+    "update": "2026.04.08已完成（无需发布）",
+    "updateDate": "2026.04.09",
+    "expect": "2026.04.08",
+    "eta": "2026.04.08",
+    "anomaly": "无"
+  },
+  {
+    "studio": "不二工作室",
+    "game": "一念逍遥（国内&海外）",
+    "task": "[任务卡]【测试用例】-《一念逍遥（欧美）-ios》升级JoyBoxSDK（非首次接入）-20260405",
+    "link": "https://leiting.feishu.cn/docx/CzaRdWMFdoFf65xdbmoc6DRgnfc",
+    "submitter": "郑少鹏",
+    "avatar": "",
+    "status": "已上线",
+    "update": "2026.04.08已完成（无需发布）",
+    "updateDate": "2026.04.09",
+    "expect": "2026.04.08",
+    "eta": "2026.04.08",
+    "anomaly": "无"
+  },
+  {
+    "studio": "不二工作室",
+    "game": "一念逍遥（国内&海外）",
+    "task": "[任务卡]【一念逍遥先知】-邮件发放功能优化-20260310",
+    "link": "https://leiting.feishu.cn/docx/SRmwdDOKpoxQfRx9JzVcFVx4n6N",
+    "submitter": "侯钦瀚",
+    "avatar": "",
+    "status": "已上线",
+    "update": "2026.04.03已上线",
+    "updateDate": "2026.04.03",
+    "expect": "2026.04.10",
+    "eta": "2026.04.03",
+    "anomaly": "无"
+  },
+  {
+    "studio": "不二工作室",
+    "game": "一念逍遥（国内&海外）",
+    "task": "[任务卡]【一念逍遥交易平台】-用户冻结金额覆盖问题修复-20260225",
+    "link": "https://leiting.feishu.cn/docx/OF4qdGw3NoKFSAxSihucUVZlnQb",
+    "submitter": "王哲",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、服务端开发已完成；\n2、测试待排期",
+    "updateDate": "2026.02.26",
+    "expect": "2026.03.20",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "不二工作室",
+    "game": "一念逍遥（国内&海外）",
+    "task": "[任务卡]【一念逍遥】-舆情自动化处理功能-20260310",
+    "link": "https://leiting.feishu.cn/docx/SquUd2fDHo5Uigx2m9fcYTeanXd",
+    "submitter": "陈禄发",
+    "avatar": "",
+    "status": "已排期",
+    "update": "1、服务端已排期，工期：2026.04.01~2026.04.15；\n2、前端组已排期，工期：2026.04.09~2026.04.15\n3、测试待排期",
+    "updateDate": "2026.03.24",
+    "expect": "2026.04.15",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "INJOY工作室",
+    "game": "杖剑传说（海外）",
+    "task": "【测试用例】《杖剑传说-港台ios》接入JoyBoxSDK（非首次接入）-20260323",
+    "link": "https://leiting.feishu.cn/wiki/BfiIwlK00i49tqklsAtcLqh1nxh",
+    "submitter": "郑少鹏",
+    "avatar": "",
+    "status": "已上线",
+    "update": "2026.03.30已完成（无需发布）",
+    "updateDate": "2026.03.30",
+    "expect": "2026.03.30",
+    "eta": "2026.03.30",
+    "anomaly": "无"
+  },
+  {
+    "studio": "INJOY工作室",
+    "game": "杖剑传说（海外）",
+    "task": "【测试用例】《杖剑传说-日本ios》接入JoyBoxSDK（非首次接入）-20260323",
+    "link": "https://leiting.feishu.cn/wiki/OyaXwZL2BiRNVTkMyrmczDpLnHc",
+    "submitter": "郑少鹏",
+    "avatar": "",
+    "status": "进行中",
+    "update": "2026.03.30验收完成，待研发修复问题进行回归验收",
+    "updateDate": "2026.03.30",
+    "expect": "2026.03.30",
+    "eta": "2026.03.30",
+    "anomaly": "无"
+  },
+  {
+    "studio": "INJOY工作室",
+    "game": "杖剑传说（海外）",
+    "task": "【测试用例】《杖剑传说（欧美）》接入JoyBoxSDK（首次接入）-20260311",
+    "link": "https://leiting.feishu.cn/wiki/Yc8Tw5IcTiK6EKkOOTzcZOJKnwd",
+    "submitter": "郑少鹏",
+    "avatar": "",
+    "status": "进行中",
+    "update": "已验收，待问题修复后回归验收",
+    "updateDate": "2026.03.19",
+    "expect": "2026.03.13",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "INJOY工作室",
+    "game": "石油大亨（国内&海外）",
+    "task": "[任务卡]【测试用例】-石油大亨（国内）升级雷霆SDK（非首次接入）-20260331",
+    "link": "https://leiting.feishu.cn/docx/PKacdw563oXTpRx7j2RcxyOOnqd",
+    "submitter": "郑少鹏",
+    "avatar": "",
+    "status": "已上线",
+    "update": "2026.04.08已完成（无需发布）",
+    "updateDate": "2026.04.08",
+    "expect": "2026.04.02",
+    "eta": "2026.04.08",
+    "anomaly": "无"
+  },
+  {
+    "studio": "三重奏工作室",
+    "game": "出动吧！库鲁",
+    "task": "[任务卡]【出动吧！库鲁】-游戏功能压测需求-20260304",
+    "link": "https://leiting.feishu.cn/docx/JSuddoTstoIlLpxjLdHc40CQnZb",
+    "submitter": "黄天赐",
+    "avatar": "",
+    "status": "进行中",
+    "update": "测试压测中，工期：2026.03.23~2026.04.10",
+    "updateDate": "2026.03.24",
+    "expect": "2026.04.08",
+    "eta": "2026.04.10",
+    "anomaly": "无"
+  },
+  {
+    "studio": "三重奏工作室",
+    "game": "奥比岛",
+    "task": "[任务卡]【测试用例】-奥比岛（国内）升级雷霆SDK（非首次接入）-20260331",
+    "link": "https://leiting.feishu.cn/docx/Rj2NdSmn5ojpVPxF6lTc49Jannh",
+    "submitter": "郑少鹏",
+    "avatar": "",
+    "status": "已上线",
+    "update": "2026.04.08验收完成",
+    "updateDate": "2026.04.09",
+    "expect": "2026.04.02",
+    "eta": "2026.04.08",
+    "anomaly": "无"
+  },
+  {
+    "studio": "吉趣社",
+    "game": "开罗系列",
+    "task": "【测试用例】开罗游戏世界（oppo官方）升级雷霆SDK （首次接入）-20260310",
+    "link": "https://leiting.feishu.cn/wiki/Mom5woqVaiX8OXkcbSmc7LkBnAg",
+    "submitter": "胡诗情",
+    "avatar": "",
+    "status": "已上线",
+    "update": "2026.03.24已完成（无需发布）",
+    "updateDate": "2026.03.26",
+    "expect": "2026.03.13",
+    "eta": "2026.03.24",
+    "anomaly": "无"
+  },
+  {
+    "studio": "吉趣社",
+    "game": "伊洛纳（国内/海外）",
+    "task": "[任务卡]【测试用例】《伊洛纳（海外）-iOS》接入JoyBoxSDK （非首次接入）-20260408",
+    "link": "https://leiting.feishu.cn/docx/FyAGdz9BzoUUuLxWRnpctR6WnCe",
+    "submitter": "郑少鹏",
+    "avatar": "",
+    "status": "进行中",
+    "update": "测试验收完成，待研发修复后回归验收",
+    "updateDate": "2026.04.09",
+    "expect": "2026.04.09",
+    "eta": "2026.04.09",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（外部需求）",
+    "task": "[任务卡]【雷霆SDK】-OPPO新模式-新安装链路能力接入-20260226",
+    "link": "https://leiting.feishu.cn/docx/X0r3dVAOzoHuKBx5Z9Rc8vWtnrg",
+    "submitter": "邱单娜",
+    "avatar": "",
+    "status": "已上线",
+    "update": "2026.04.07已上线",
+    "updateDate": "2026.04.07",
+    "expect": "2026.03.20",
+    "eta": "2026.04.07",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（外部需求）",
+    "task": "[任务卡]【雷霆SDK】-易盾设备指纹数据传输数据（二期）-20260327",
+    "link": "https://my.feishu.cn/wiki/CWzbwAtyNiyevGkIbzxcdFlBn1f",
+    "submitter": "彭思源",
+    "avatar": "",
+    "status": "已上线",
+    "update": "1、客户端2026.03.31已上线；\n2、服务端2026.04.01已上线",
+    "updateDate": "2026.04.01",
+    "expect": "2026.03.31",
+    "eta": "客户端2026.03.31已上线；\n服务端2026.04.01已上线",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（外部需求）",
+    "task": "[任务卡]【一体化SDK】-国内迁移语音相关功能（实时语音+语音条）-20260115",
+    "link": "https://leiting.feishu.cn/docx/JtOUdr9yYoo4qox6AbGcwHF7n0c",
+    "submitter": "兔力-陈勉",
+    "avatar": "",
+    "status": "已上线",
+    "update": "2026.03.26已上线；",
+    "updateDate": "2026.03.26",
+    "expect": "2026.02.13",
+    "eta": "2026.03.26",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（外部需求）",
+    "task": "[任务卡]【客服工具】-账号申诉工具优化-20251111",
+    "link": "https://leiting.feishu.cn/docx/WQjPds1jPomF2Yx1NwHcRGqnn1f",
+    "submitter": "李文政",
+    "avatar": "",
+    "status": "待上线",
+    "update": "待上线，发版时间待定",
+    "updateDate": "2026.03.05",
+    "expect": "2025.12.31",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（外部需求）",
+    "task": "[任务卡]【雷霆manage后台】-苹果兑换码配置逻辑修改-20260304",
+    "link": "https://leiting.feishu.cn/docx/P1y6dCjjLoI9LmxV7jRcKgzZn2d",
+    "submitter": "温敏怡",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、服务端开发完成\n2、测试待排期",
+    "updateDate": "2026.04.09",
+    "expect": "2026.04.23",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（外部需求）",
+    "task": "[任务卡]【吉游社交易平台】-存量用户结算业务从直付通调整为易收-20260316",
+    "link": "https://leiting.feishu.cn/docx/Y2zwdWO7PoTlDRxftVpcteMQnVg",
+    "submitter": "范洁敏",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、开发暂停中，前期支付宝侧未提供准确的雷霆主体迁移的方案，开发侧需重新根据4月9日提供的主体迁移方案文档评估排期",
+    "updateDate": "2026.04.09",
+    "expect": "2026.05.31",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（外部需求）",
+    "task": "[任务卡]【通用交易平台】-在卖单管理增加分账解冻-20260325",
+    "link": "https://leiting.feishu.cn/docx/MBExd4Q7uoAPdvxtKvXcoyjRnYe",
+    "submitter": "范洁敏",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、开发已完成；\n2、测试待排期",
+    "updateDate": "2026.04.09",
+    "expect": "2026.04.30",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（外部需求）",
+    "task": "[任务卡]【JoyboxSDK】-新增俄罗斯地区判定方法+封装pay方法的三方支付跳转逻辑-20260302",
+    "link": "https://leiting.feishu.cn/docx/Oxwmd99ZeowCgkxCK6ncBrddnWn",
+    "submitter": "林志伟",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、开发已完成；\n2、测试验收中；",
+    "updateDate": "2026.04.09",
+    "expect": "2026.02.05",
+    "eta": "2026.04.16",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（外部需求）",
+    "task": "[任务卡]【买量基建】-快手回传SDK升级到最新1.0.17-20260226",
+    "link": "https://leiting.feishu.cn/docx/Vt2IdXfsKooUAxxnd7uc5blnnwc",
+    "submitter": "Arik-曾富龙",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、开发已完成；\n2、测试待排期",
+    "updateDate": "2026.04.09",
+    "expect": "2026.03.15",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（外部需求）",
+    "task": "[任务卡]【雷霆SDK】-支付宝当面付接口迁移-20260225",
+    "link": "https://leiting.feishu.cn/docx/XSu7d0PqNo71tSxNGFCctccenYd",
+    "submitter": "张世鑫",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、服务端开发已完成；\n2、运营支撑组任务转至[任务卡]【充值平台（国内）】-v4.1.8版本（新增限时累充返利活动）-20260205 开发\n3、测试已排期，工期：2026.04.13~2026.04.17",
+    "updateDate": "2026.04.09",
+    "expect": "2026.03.25",
+    "eta": "2026.04.21",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（外部需求）",
+    "task": "[任务卡]【一体化SDK】-支持截屏&录屏功能-20260115",
+    "link": "https://leiting.feishu.cn/docx/JPk9dlgU0oKw4rxnGPhcG5LynPg",
+    "submitter": "兔力-陈勉",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、客户端开发完成\n2、测试外包（慧博云通）验收中，工期：",
+    "updateDate": "2026.04.09",
+    "expect": "2026.02.13",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（外部需求）",
+    "task": "[任务卡]【国内支付系统】-三方支付平台推送超时预警需求-20260113",
+    "link": "https://leiting.feishu.cn/docx/UY5Dd7uV5opiifxnRYscXpxqnWc",
+    "submitter": "邹志鹏",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、开发已完成；\n2、测试已排期，工期：2026.04.16~2026.04.22；\n3、客户端发版：2026.05.12；服务端发版：2026.04.28灰度发布",
+    "updateDate": "2026.04.09",
+    "expect": "2025.12.19",
+    "eta": "客户端发版：2026.05.12；\n服务端发版：2026.04.28灰度发布",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（外部需求）",
+    "task": "[任务卡]【客服系统】-客服助手浏览器插件需求-20260403",
+    "link": "https://leiting.feishu.cn/docx/Op36dfdITo9kxtxPv0ycDe7Cnhn",
+    "submitter": "王统军",
+    "avatar": "",
+    "status": "进行中",
+    "update": "服务端开发中，工期：2026.04.08~2026.04.13",
+    "updateDate": "2026.04.09",
+    "expect": "2026.04.30",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（外部需求）",
+    "task": "[任务卡]【通用交易平台】-单游戏首页增加专区-20260310",
+    "link": "https://leiting.feishu.cn/docx/CakRdhMy3ogdq8xFmfdcfFYlnGd",
+    "submitter": "范洁敏",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、前端开发中，待服务端排期后进行联调\n2、服务端待排期；\n3、测试组待服务端排期后排期；",
+    "updateDate": "2026.04.08",
+    "expect": "2026.04.13",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（外部需求）",
+    "task": "[任务卡]【雷霆平台】-注销手游账号后sid匿名化-20251218",
+    "link": "https://leiting.feishu.cn/docx/NM0md7P0sozC4Lx3XkrcQ0Jynie",
+    "submitter": "王统军",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、服务端开发中，待联调；\n2、测试待排期",
+    "updateDate": "2026.03.26",
+    "expect": "2026.01.30",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（外部需求）",
+    "task": "[任务卡]【PC启动器】-支持同时运行多款游戏-20260119",
+    "link": "https://leiting.feishu.cn/docx/IzzNdbrIloBYzzxGjnQc73LGn2g",
+    "submitter": "范洁敏",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、客户端开发完成；\n2、测试验收中，工期：2026.03.25~2026.03.27，部分问题已反馈开发进行修复",
+    "updateDate": "2026.03.26",
+    "expect": "2026.03.18",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（外部需求）",
+    "task": "[任务卡]【雷霆SDK】-华为渠道商店跳转方式优化-20251206",
+    "link": "https://leiting.feishu.cn/docx/W6Hkd6LxRosFG6xyOcscbAV3n6c",
+    "submitter": "郑少鹏",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、客户端开发已完成；\n2、测试待排期",
+    "updateDate": "2026.03.26",
+    "expect": "2025.12.31",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（外部需求）",
+    "task": "[任务卡]【雷霆SDK】-新版银联接口接入-20260202",
+    "link": "https://leiting.feishu.cn/docx/OBDmddoMPo7gL2x0gV5cgBngnXE",
+    "submitter": "林丽娟",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、开发进行中；\n2、客户端待排期；\n3、测试待客户端排期后排期",
+    "updateDate": "2026.03.26",
+    "expect": "2026.03.31",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（外部需求）",
+    "task": "[任务卡]【AI客服问答】-Cursor+Mcp优化与部署 -20260312",
+    "link": "https://leiting.feishu.cn/docx/LpU3dQyslo18gvxkq1kcSqpqnGh",
+    "submitter": "钟超平",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、前端组开发已完成；\n2、服务端待排期；\n3、测试待服务端排期后排期",
+    "updateDate": "2026.03.24",
+    "expect": "2026.03.20",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（外部需求）",
+    "task": "[任务卡]【吉游社交易平台】-新用户结算业务从直付通调整为易收-20260316",
+    "link": "https://leiting.feishu.cn/docx/Y2zwdWO7PoTlDRxftVpcteMQnVg",
+    "submitter": "范洁敏",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、服务端开发中，工期：2026.03.24~2026.03.26；\n2、测试待排期",
+    "updateDate": "2026.03.24",
+    "expect": "2026.05.31",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（外部需求）",
+    "task": "[任务卡]【雷霆SDK】-微社区调用横竖屏切换功能异常排查-20260109",
+    "link": "https://leiting.feishu.cn/docx/JzoAdnoMqoQY0exP1tWchTf0nuf",
+    "submitter": "李逸欢",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、客户端开发完成；\n2、测试待排期",
+    "updateDate": "2026.03.18",
+    "expect": "2026.03.10",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（外部需求）",
+    "task": "[任务卡]【AI客服问答工具】-第二期优化汇总（需求二：管理端优化）-20260205",
+    "link": "https://leiting.feishu.cn/docx/IV7xd1uSsoSU9IxqrXHcHwXznlg",
+    "submitter": "钟超平",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、服务端开发中，工期因为需穿插制作[任务卡]【聚宝斋】-回归玩家选号推荐方案-20251113 ，拆分为两个时间段进行开发，工期1:2026.02.27~2026.03.09；工期2：2026.04.16~2026.05.06；\n2、前端组待排期；\n3、测试组待前端组排期后排期",
+    "updateDate": "2026.03.12",
+    "expect": "2026.03.30",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（外部需求）",
+    "task": "[任务卡]【内容安全平台】-异步检测接口开发-20251023",
+    "link": "https://leiting.feishu.cn/docx/IOVwde02DoSE30xtbnNcGdxenHZ",
+    "submitter": "冯晓阳",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、服务端开发已完成；\n2、测试待排期",
+    "updateDate": "2026.03.05",
+    "expect": "2025.11.21",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（外部需求）",
+    "task": "[任务卡]【客服工具】-iOS退款机器人提醒以及后台优化需求-20260123",
+    "link": "https://leiting.feishu.cn/docx/ZKFtdIywloaHRaxllFmcSTfpnwH",
+    "submitter": "曾文森",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、服务端开发已完成；\n2、测试待排期",
+    "updateDate": "2026.02.05",
+    "expect": "2026.02.27",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（外部需求）",
+    "task": "[任务卡]【杖剑传说（国内）】-苹果优惠券功能新增分支-20260127",
+    "link": "https://leiting.feishu.cn/docx/MP4Gdns16o0j6pxzcKMcMAvnnGc",
+    "submitter": "郑少鹏",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、客户端开发中，工期：2026.02.05~2026.02.06；\n2、测试待排期",
+    "updateDate": "2026.02.05",
+    "expect": "2026.01.30",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（外部需求）",
+    "task": "[任务卡]【多媒体平台】-通用音频审核平台二期需求-20260120",
+    "link": "https://leiting.feishu.cn/docx/K7xjdfTXWozHlHxno9fcBLrSnBg",
+    "submitter": "冯晓阳",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、服务端联调已完成，工期：2026.02.02~2026.02.02，开发时间待排期；\n2、前端组待排期",
+    "updateDate": "2026.02.04",
+    "expect": "2026.03.01",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（外部需求）",
+    "task": "[任务卡]【雷霆中台】-账号安全漏洞修复-20251118",
+    "link": "",
+    "submitter": "卓超",
+    "avatar": "",
+    "status": "进行中",
+    "update": "开发已完成，需求方验收中",
+    "updateDate": "2026.01.22",
+    "expect": "2025.12.18",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（外部需求）",
+    "task": "[任务卡]【交易平台】-页面优化需求-20251124",
+    "link": "https://leiting.feishu.cn/docx/TmHcdZ1iVofHWkxGtFKceJX1nEP",
+    "submitter": "李逸欢",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、服务端开发已完成；\n2、部分需求需要调整，前端需要重新排期（等待@范洁敏产出补充方案）；\n3、测试待排期",
+    "updateDate": "2026.01.14",
+    "expect": "2026.01.20",
+    "eta": "暂未排期",
+    "anomaly": "部分需求需要调整，前端需要重新排期（等待@范洁敏产出补充方案）；"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（外部需求）",
+    "task": "[任务卡]【LTGM】-邮件发送优化需求（第二期）-20251014",
+    "link": "",
+    "submitter": "钱智强",
+    "avatar": "",
+    "status": "进行中",
+    "update": "开发已完成，测试待排期",
+    "updateDate": "2025.12.30",
+    "expect": "2025.10.31",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（外部需求）",
+    "task": "[任务卡]【内容安全平台】-批量检测接口新增字段开发-20251020",
+    "link": "",
+    "submitter": "冯晓阳",
+    "avatar": "",
+    "status": "进行中",
+    "update": "开发已完成，测试待排期",
+    "updateDate": "2025.12.04",
+    "expect": "2025.11.07",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（外部需求）",
+    "task": "[任务卡]【手游基建（国内）】-手游账号自动登录接口-20251117",
+    "link": "",
+    "submitter": "李逸欢",
+    "avatar": "",
+    "status": "进行中",
+    "update": "开发已完成，等待测试排期验收",
+    "updateDate": "2025.12.04",
+    "expect": "2026.01.15",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（外部需求）",
+    "task": "[任务卡]【游戏充值系统】-漏洞修复-海外V4统一升级签名校验-20251010",
+    "link": "https://leiting.feishu.cn/wiki/VCxOw2pqGin4dxkULqrcRQ6bnhf",
+    "submitter": "魏于博",
+    "avatar": "",
+    "status": "进行中",
+    "update": "年会重新启动验收",
+    "updateDate": "2025.12.04",
+    "expect": "2025.09.19",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（外部需求）",
+    "task": "[任务卡]【JoyboxSDK】-【二期】新增俄罗斯地区判定方法+封装pay方法的三方支付跳转逻辑（谷歌API升级回退+单独处理getPaymentWay）-20260408",
+    "link": "https://leiting.feishu.cn/docx/TWa1diCL7ow1EXxpoFXcWqt1njh",
+    "submitter": "林志伟",
+    "avatar": "",
+    "status": "已排期",
+    "update": "1、客户端开发排期，工期：2026.04.13~2026.04.15；\n2、客户端联调排期待评估；\n3、测试待联调时间敲定后排期",
+    "updateDate": "2026.04.09",
+    "expect": "2026.04.30",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（外部需求）",
+    "task": "[任务卡]【通用舆情系统】通用舆情与客服质检平台 -20260407",
+    "link": "https://leiting.feishu.cn/docx/EQkcdxGVvoWMlBx7zrTcq6DlnRb",
+    "submitter": "陈禄发",
+    "avatar": "",
+    "status": "已排期",
+    "update": "1、前端组已排期，工期：2026.04.09~2026.04.15；\n2、服务端已排期，工期：2026.04.09~2026.04.15；",
+    "updateDate": "2026.04.08",
+    "expect": "2026.04.15",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（外部需求）",
+    "task": "[任务卡]【客服工单系统】-近期优化点汇总（首屏调整、埋点补全、标签多选、管理端数据导出优化、大R标签）-20260202",
+    "link": "https://leiting.feishu.cn/docx/SilLd42l2olXJOx4Ox1cvHbZnKg",
+    "submitter": "林联玮",
+    "avatar": "",
+    "status": "已排期",
+    "update": "运营支撑组占位排期：2026.05.25~2026.05.29，持续跟进该需求准确的排期时间",
+    "updateDate": "2026.04.08",
+    "expect": "2026.02.27",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（外部需求）",
+    "task": "[任务卡]【模板官网（国内）】-202602迭代-新闻内页主页面版本第三套-20260225",
+    "link": "https://leiting.feishu.cn/docx/DQoLdSCCRo4aqvxvSFBcvzIPnD2",
+    "submitter": "卓奕敏",
+    "avatar": "",
+    "status": "已排期",
+    "update": "前端组待排期，工期：2026.04.13~2026.04.14",
+    "updateDate": "2026.04.02",
+    "expect": "2026.03.31",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（外部需求）",
+    "task": "[任务卡]【国内模板官网】-新增游戏角色图鉴布局-20260211",
+    "link": "https://leiting.feishu.cn/docx/UmnUd8fsgolDG8x2b8GcN5MOnOd",
+    "submitter": "卓奕敏",
+    "avatar": "",
+    "status": "已排期",
+    "update": "前端组待重新排期",
+    "updateDate": "2026.04.02",
+    "expect": "2026.03.16",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（外部需求）",
+    "task": "[任务卡]【雷霆网站组】-CodeIgniter 框架后台权限控制安全漏洞修复-20260320",
+    "link": "https://my.feishu.cn/wiki/MfCrwngMNiJ8Xbk0rCOcv4NrnxQ",
+    "submitter": "卓超",
+    "avatar": "",
+    "status": "已排期",
+    "update": "前端已排期，工期：2026.04.09~2026.04.10",
+    "updateDate": "2026.03.24",
+    "expect": "2026.04.30",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（內部需求）",
+    "task": "[任务卡]【manage】-系统权限申请二级分组适配-20260330",
+    "link": "https://leiting.feishu.cn/docx/A3rfdVEN3o7v9Tx2asvcNbNnnc8",
+    "submitter": "郑少鹏",
+    "avatar": "",
+    "status": "已上线",
+    "update": "2026.04.09已上线",
+    "updateDate": "2026.04.09",
+    "expect": "2026.04.30",
+    "eta": "2026.04.09",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（內部需求）",
+    "task": "[任务卡]【AI探索】-AIGC赋能功能测试开发调研-20260327",
+    "link": "https://my.feishu.cn/wiki/J6q9wfNtcicdgAkTyGRc9POanv2",
+    "submitter": "林庆钿",
+    "avatar": "",
+    "status": "已上线",
+    "update": "2026.04.01已完成（无需发布）",
+    "updateDate": "2026.04.09",
+    "expect": "2026.05.01",
+    "eta": "2026.04.01",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（內部需求）",
+    "task": "[任务卡]【中台系统】-TapTap制造 调研-20260319",
+    "link": "https://my.feishu.cn/wiki/Uke7wXeWfiyNLekdWLbcniJqnXb",
+    "submitter": "潘虹余",
+    "avatar": "",
+    "status": "已上线",
+    "update": "2026.03.30已完成（无需发布）",
+    "updateDate": "2026.04.09",
+    "expect": "2026.03.27",
+    "eta": "2026.03.30",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（內部需求）",
+    "task": "[任务卡]【雷霆SDK】-鸿蒙登录方式优化-20260208",
+    "link": "https://leiting.feishu.cn/wiki/FyViwEdjWiGaStkXQXecVDY3ndf",
+    "submitter": "郑少鹏",
+    "avatar": "",
+    "status": "已上线",
+    "update": "2026.03.20已上线",
+    "updateDate": "2026.03.23",
+    "expect": "2026.02.13",
+    "eta": "2026.03.20",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（內部需求）",
+    "task": "[任务卡]【AIGC】-AI赋能移动端应用自动化测试-20260120",
+    "link": "https://leiting.feishu.cn/docx/PU5udRYetoTzGIxHVRPckyyInTf",
+    "submitter": "林庆钿",
+    "avatar": "",
+    "status": "已上线",
+    "update": "2026.03.20已完成（无需发布）",
+    "updateDate": "2026.03.20",
+    "expect": "2026.03.31",
+    "eta": "2026.03.20",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（內部需求）",
+    "task": "[任务卡]【国内分包工具&飞天系统】-媒体值打包优化（区分公测与非公测包体）-20251216",
+    "link": "https://leiting.feishu.cn/wiki/CUPnwzTHciVg2xkG3IHc8fO1n6d",
+    "submitter": "邹志鹏",
+    "avatar": "",
+    "status": "待上线",
+    "update": "客户端开发完成，待发布至正式环境后，由@郑少鹏分包交付数据中心验收",
+    "updateDate": "2026.04.09",
+    "expect": "2026.01.30",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（內部需求）",
+    "task": "[任务卡]【雷霆内部Skill市场】-创建雷霆内部Skill市场项目-20260401",
+    "link": "https://leiting.feishu.cn/docx/RTFQdvnJrok4UXx1pquc9WHgnig",
+    "submitter": "王哲",
+    "avatar": "",
+    "status": "进行中",
+    "update": "长期任务",
+    "updateDate": "2026.04.09",
+    "expect": "无",
+    "eta": "无",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（內部需求）",
+    "task": "[任务卡]【压测版本3.0】-适用最新版本重构工作台-20260305",
+    "link": "https://leiting.feishu.cn/docx/BEa6d6SiAoUvICxFqUgcj4e1nye",
+    "submitter": "徐梓健",
+    "avatar": "",
+    "status": "进行中",
+    "update": "测试进行中，预计2026.04.10完成",
+    "updateDate": "2026.04.09",
+    "expect": "2026.03.20",
+    "eta": "2026.04.10",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（內部需求）",
+    "task": "[任务卡]【内容安全平台】易盾语音检测接口超时预警-20260324",
+    "link": "https://leiting.feishu.cn/docx/IKohdNrFvo6XGyxCcCFcGqVWnLf",
+    "submitter": "汪博",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、开发中，预计2026.04.09开发完成；\n2、测试待排期",
+    "updateDate": "2026.04.09",
+    "expect": "2026.04.30",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（內部需求）",
+    "task": "[任务卡]【Claude、OpenClaw】-AI智能测试助手实现及落地",
+    "link": "https://leiting.feishu.cn/wiki/OfqwwRIBDigmgfkAx0acyV1mnXe",
+    "submitter": "刘燕",
+    "avatar": "",
+    "status": "进行中",
+    "update": "处理中，预计2026.04.30完成",
+    "updateDate": "2026.04.09",
+    "expect": "2026.04.30",
+    "eta": "2026.04.30",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（內部需求）",
+    "task": "[任务卡]【手游综合（大陆）】-管理后台网关系统开发-20260401",
+    "link": "https://leiting.feishu.cn/docx/QbeAdOzMmo8sMCxiyfIcUsVmnmc",
+    "submitter": "潘虹余",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、服务端开发中，预计2026.04.10开发完成；\n2、测试待排期",
+    "updateDate": "2026.04.09",
+    "expect": "2026.04.17",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（內部需求）",
+    "task": "[任务卡]【通用交易平台】-商品管理分享商品不带商品状态&微信分享需到指定商品页面-20260129",
+    "link": "https://leiting.feishu.cn/wiki/SX1vw7NRNiRl0GkQmbScEj2Mn2b",
+    "submitter": "范洁敏",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、开发完成；\n2、测试验收已完成，待评估发版时间",
+    "updateDate": "2026.04.09",
+    "expect": "2026.02.19",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（內部需求）",
+    "task": "[任务卡]【通用交易平台】-开通直付通流程、查询、商品排序优化-20260114",
+    "link": "https://leiting.feishu.cn/docx/EWG1d63yhoKw7ixEfmBcBiMonRF",
+    "submitter": "范洁敏",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、开发完成；\n2、测试验收完成，待评估发版时间",
+    "updateDate": "2026.04.09",
+    "expect": "2026.02.28",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（內部需求）",
+    "task": "[任务卡]【雷霆SDK】-更新iOS端TapTap登录SDK-20260401",
+    "link": "https://leiting.feishu.cn/docx/Z73VdD5TloZXOEx0nXDcCiSGnld",
+    "submitter": "邹志鹏",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、开发完成；\n2、测试已排期，工期：2026.04.10~2026.04.13；\n3、2026.04.14发版",
+    "updateDate": "2026.04.09",
+    "expect": "2026.04.07",
+    "eta": "2026.04.14",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（內部需求）",
+    "task": "[任务卡]【出包工具】-Android Jenkins出包可支持直接安装-20260311",
+    "link": "https://leiting.feishu.cn/docx/AXN8desqyoT4BrxSLV3cGT2Mnzh",
+    "submitter": "林庆钿",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、开发已完成\n2、测试待排期",
+    "updateDate": "2026.04.09",
+    "expect": "2026.03.31",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（內部需求）",
+    "task": "[任务卡]【雷霆SDK】-PCSDK-PC出包流程优化一期-20260126",
+    "link": "https://leiting.feishu.cn/docx/Cisxd8arSonowkxyY6PcBsK7nAc",
+    "submitter": "范洁敏",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、开发已完成，产品验收后问题较多，转测试协助验收；\n2、流程验收测试完成，使用实际项目出包进行验收，转至[任务卡]【九牧之野】-账密版本PC包验收-20260325 进行处理，验收时间待重新排期",
+    "updateDate": "2026.04.02",
+    "expect": "2026.02.28",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（內部需求）",
+    "task": "[任务卡]【雷霆SDK】-安卓demo和出包支持-20260109",
+    "link": "https://leiting.feishu.cn/docx/TV0td85pHo8Lcmxo6Q6cHrItnjc",
+    "submitter": "林庆钿",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、客户端进行中，进度80%，待与测试配合联调处理，完成时间待定\n2、测试待排期",
+    "updateDate": "2026.03.26",
+    "expect": "2026.02.13",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（內部需求）",
+    "task": "[任务卡]【客服审核系统】-二期需求-20250921",
+    "link": "https://leiting.feishu.cn/docx/LjB5d1Rm8oIYeAxEt3wcUY8tnxu",
+    "submitter": "郑少鹏",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、前端&服务端联调中，预计2026.03.27完成联调\n2、测试待排期",
+    "updateDate": "2026.03.26",
+    "expect": "2025.10.28",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（內部需求）",
+    "task": "[任务卡]【雷霆+JoyBox】安卓Pixel 6a设备登录后顶部不显示欢迎提示语-20250704",
+    "link": "https://leiting.feishu.cn/docx/EZ1BdNgOoo8fZpxIzZrce3KgnfA",
+    "submitter": "林庆钿",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、开发问题已修复，回归验收中；\n2、国内发版时间待评估",
+    "updateDate": "2026.03.26",
+    "expect": "2025.09.30",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（內部需求）",
+    "task": "[任务卡]【业务预警系统】-配置中心埋点及预警补全-20260126",
+    "link": "https://leiting.feishu.cn/docx/Rogcd16LQo1sbTxfcOhc10PSnFd",
+    "submitter": "段旭",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、服务端开发完成；\n2、测试待排期",
+    "updateDate": "2026.03.19",
+    "expect": "2026.02.06",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（內部需求）",
+    "task": "[任务卡]【预警系统】-小游戏通知发货增加埋点预警-20260225",
+    "link": "https://leiting.feishu.cn/docx/Q4rJdoCipoqGSExyWnFcTQyLnJc",
+    "submitter": "潘虹余",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、服务端已完成；\n2、测试待排期",
+    "updateDate": "2026.03.18",
+    "expect": "2026.03.31",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（內部需求）",
+    "task": "[任务卡]【雷霆SDK】-iOS服务端通知后置处理优化-20260303",
+    "link": "https://leiting.feishu.cn/docx/WJ4UdGIVbosJK8xBkrccKHMUnUc",
+    "submitter": "汪博",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、开发已完成；\n2、测试待排期",
+    "updateDate": "2026.03.12",
+    "expect": "2026.03.31",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（內部需求）",
+    "task": "[任务卡]【JoyboxSDK】-登录token校验增加设备维度校验-20260123",
+    "link": "https://leiting.feishu.cn/docx/TFvfd3IEBo3VQXxVvZQcku2znZe",
+    "submitter": "汪博",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、服务端开发已完成；\n2、测试待排期",
+    "updateDate": "2026.03.12",
+    "expect": "2026.02.06",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（內部需求）",
+    "task": "[任务卡]【业务预警系统】-用增核心业务埋点和预警（APP、微社区、会员）-20260126",
+    "link": "https://leiting.feishu.cn/docx/NDWGdw7p7o9Q4yxEnCscM9zcnch",
+    "submitter": "段旭",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、开发已完成\n2、测试待排期",
+    "updateDate": "2026.02.26",
+    "expect": "2026.02.27",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（內部需求）",
+    "task": "【pc SDK】升级arms版本到v0.3.0-20251222",
+    "link": "https://leiting.feishu.cn/docx/L06Wde7WKou1ytxEU8ycJiQEnZg",
+    "submitter": "方涛",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、客户端开发已完成；\n2、外包（慧博云通）测试已完成，待开发修复Bug后回归验收；\n3、发版延期",
+    "updateDate": "2026.02.26",
+    "expect": "2025.12.23",
+    "eta": "发版延期",
+    "anomaly": "经过自测阿里提供ARMS  v0.4.1版本，仍然存在弱网环境下，反复点击初始化/反初始化界面卡住问题。需要等待阿里解决问题并重新出包同步测试验收"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（內部需求）",
+    "task": "【压测基建】探索接入监控面板 - 20250731",
+    "link": "https://leiting.feishu.cn/docx/RDpZdbk0Vog97zxCuKZcTVVWnVg",
+    "submitter": "高志威",
+    "avatar": "",
+    "status": "进行中",
+    "update": "需求部分工作重新启动，2026.02.09启动，2026.02.13完成",
+    "updateDate": "2026.02.11",
+    "expect": "2025.08.07",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（內部需求）",
+    "task": "【雷霆SDK】Android历史问题修复-20251117",
+    "link": "https://leiting.feishu.cn/docx/THwldHLsfoUur7xzEUZcwmClnKP",
+    "submitter": "邹志鹏",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、开发已完成；\n2、测试待排期",
+    "updateDate": "2026.01.13",
+    "expect": "2026.01.09",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（內部需求）",
+    "task": "[任务卡]【JoyboxSDK】-iOS 个人中心异常状况下关闭按钮无法点击-20250714",
+    "link": "https://leiting.feishu.cn/docx/SJV6dy75IoCoQ0xuObmcsKnnn9e?302from=wiki",
+    "submitter": "林庆钿",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、开发已完成；\n2、测试待排期",
+    "updateDate": "2026.01.08",
+    "expect": "2025.08.31",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（內部需求）",
+    "task": "【雷霆SDK】C++接口支持UE游戏接入-20250508",
+    "link": "",
+    "submitter": "邹志鹏",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、开发已完成；\n2、测试待排期",
+    "updateDate": "2025.12.18",
+    "expect": "2025.08.15",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（內部需求）",
+    "task": "【雷霆SDK】渠道登录增加ip三级防御",
+    "link": "",
+    "submitter": "段旭",
+    "avatar": "",
+    "status": "进行中",
+    "update": "开发已完成测试未排期",
+    "updateDate": "2025.12.04",
+    "expect": "2025.08.29",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（內部需求）",
+    "task": "【雷霆SDK】异常订单上报接口同步更新订单result表",
+    "link": "",
+    "submitter": "段旭",
+    "avatar": "",
+    "status": "进行中",
+    "update": "开发已完成，等待测试排期验收",
+    "updateDate": "2025.12.04",
+    "expect": "2025.11.20",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（內部需求）",
+    "task": "[任务卡]【短信系统】-上行短信新增灾备供应商（聚梦）-20251021",
+    "link": "",
+    "submitter": "兔力-陈勉",
+    "avatar": "",
+    "status": "进行中",
+    "update": "开发完成，等待测试验收，测试未排期",
+    "updateDate": "2025.12.04",
+    "expect": "2025.11.28",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-国内（內部需求）",
+    "task": "[任务卡]【雷霆SDK】-极光推送多渠道问题排查-20250104",
+    "link": "https://leiting.feishu.cn/docx/XqaIdn5Nvo9z31xZ9g9cJLQ5nrW",
+    "submitter": "郑少鹏",
+    "avatar": "",
+    "status": "已排期",
+    "update": "1、客户端已排期，工期：2026.04.09~2026.04.10；\n2、测试待排期",
+    "updateDate": "2026.04.08",
+    "expect": "2026.01.31",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-海外（外部需求）",
+    "task": "[任务卡]【manage（海外）】-新增我的组管理（新）-20260228",
+    "link": "https://leiting.feishu.cn/docx/DkK0dBo0ooVEx8xblKYc9wjqnRc",
+    "submitter": "钱智强",
+    "avatar": "",
+    "status": "已上线",
+    "update": "2026.04.09已上线",
+    "updateDate": "2026.04.09",
+    "expect": "2026.03.31",
+    "eta": "2026.04.09",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-海外（外部需求）",
+    "task": "【伊洛纳海外】封装升级Cocos版本JoyBoxSDK-20251125",
+    "link": "https%3A%2F%2Fleiting.feishu.cn%2Fdocx%2FR4Fkdb1Jdo6Hloxyjkmchm2HnAg",
+    "submitter": "邹志鹏",
+    "avatar": "",
+    "status": "已上线",
+    "update": "@郑少鹏已出SDK包",
+    "updateDate": "2026.03.26",
+    "expect": "2025.12.05",
+    "eta": "2026.03.26",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-海外（外部需求）",
+    "task": "[任务卡]【JoyBoxSDK】-PC SDK支持一体化接入-20260312",
+    "link": "https://leiting.feishu.cn/docx/A5pNdB38ToOh9exHmJwc0MOrnIL",
+    "submitter": "范洁敏",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、开发&测试已完成",
+    "updateDate": "2026.04.09",
+    "expect": "2026.03.31",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-海外（外部需求）",
+    "task": "[任务卡]【Joybox SDK】-欧盟隐私政策弹窗优化（二期）-20260320",
+    "link": "https://my.feishu.cn/wiki/Ro89wVLGAi86PrkRok8cQCyfn7c",
+    "submitter": "彭鑫尧",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、开发已完成；\n2、测试已排期，工期：2026.04.13~2026.04.15",
+    "updateDate": "2026.04.09",
+    "expect": "2026.04.30",
+    "eta": "2026.04.16",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-海外（外部需求）",
+    "task": "[任务卡]【海外订单表】-谷歌订单增加地区信息-20260130",
+    "link": "https://leiting.feishu.cn/wiki/KpIgwjGHjivHMukZdBac7ufrn8b",
+    "submitter": "温敏怡",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、服务端开发已完成；\n2、测试待排期",
+    "updateDate": "2026.04.09",
+    "expect": "2026.04.30",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-海外（外部需求）",
+    "task": "[任务卡]【海外综合】判定用户的地区归属地相关需求（一二批需求汇总）-20251217",
+    "link": "https://leiting.feishu.cn/docx/ISGddZ5Kno4yUTxpVyvcVtmlnGg",
+    "submitter": "张世鑫",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、客户端服务端开发完成；\n2、测试验收中，工期：2026.04.09~2026.04.16;\n3、服务端发版：2026.04.17；客户端发版：2026.04.16",
+    "updateDate": "2026.04.09",
+    "expect": "2026.01.30",
+    "eta": "服务端发版：2026.04.17；\n客户端发版：2026.04.16",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-海外（外部需求）",
+    "task": "[任务卡]【海外模板官网】-近期迭代汇总-20260127",
+    "link": "https://leiting.feishu.cn/docx/IIvqdsBRuoBpR9xWE4ec99tNnXb",
+    "submitter": "卓奕敏",
+    "avatar": "",
+    "status": "进行中",
+    "update": "需求方验收中",
+    "updateDate": "2026.04.09",
+    "expect": "2026.03.23",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-海外（外部需求）",
+    "task": "[任务卡]【通用GM（海外）】-审批流逻辑复用海外+邮件列表小调整-20260202",
+    "link": "https://leiting.feishu.cn/docx/VdHDdqTwyoz7SbxhwOWcRe7Gnsg",
+    "submitter": "兔力-陈勉",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、前端开发时间评估中；\n2、服务端开发中，处理其他紧急需求，开发完成时间待重新评估；\n3、测试待排期",
+    "updateDate": "2026.04.09",
+    "expect": "2026.03.31",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-海外（外部需求）",
+    "task": "[任务卡]【Joybox SDK】-欧盟隐私政策弹窗优化（一期）-20260312",
+    "link": "https://leiting.feishu.cn/wiki/PZwYwqBwjieXeikIRWfcOyMFnJg",
+    "submitter": "彭鑫尧",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、开发已完成；\n2、测试验收中，工期：2026.03.24~2016.03.27\n3、发版时间延至2026.03.30",
+    "updateDate": "2026.03.26",
+    "expect": "2026.03.20",
+    "eta": "2026.03.30",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-海外（外部需求）",
+    "task": "[任务卡]【海外公共】-新增发送邮件接口-20260202",
+    "link": "https://leiting.feishu.cn/docx/TjVkdiKr8ormRoxKSbqc96zmnSd",
+    "submitter": "李逸欢",
+    "avatar": "",
+    "status": "进行中",
+    "update": "开发已完成，验收暂停中，后续与[任务卡]【三方支付网站（海外）】-v4.1.6版本-自动化预警功能二期&页签优化-20260225 一起验收上线",
+    "updateDate": "2026.03.12",
+    "expect": "2026.02.28",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-海外（外部需求）",
+    "task": "[任务卡]【JoyboxSDK】-谷歌美国地区判定功能-安全问题修复-20251127",
+    "link": "https://leiting.feishu.cn/docx/EqKadeQtHoLi2yxsyHkc3VMEn7b",
+    "submitter": "卓超",
+    "avatar": "",
+    "status": "进行中",
+    "update": "开发已完成，需求方待验收",
+    "updateDate": "2026.03.12",
+    "expect": "2025.12.31",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-海外（外部需求）",
+    "task": "[任务卡]【JoyboxSDK】-苹果退款意向标记-20251127",
+    "link": "https://leiting.feishu.cn/docx/CYlRd6oFJoWF8AxlzLdcIyppnCu",
+    "submitter": "温敏怡",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、服务端开发已完成，测试待排期",
+    "updateDate": "2025.12.25",
+    "expect": "2026.03.27",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-海外（外部需求）",
+    "task": "【新加坡SDK】订单表历史数据迁移",
+    "link": "https://leiting.feishu.cn/docx/IDsidjhYjofWZ9xLj7TcM3YSnBf?302from=wiki",
+    "submitter": "汪博",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、服务端开发已完成；\n2、测试待排期",
+    "updateDate": "2025.12.15",
+    "expect": "2025.11.29",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-海外（内部需求）",
+    "task": "[任务卡]【海外综合】-各游戏预发布环境搭建-20260120",
+    "link": "https://leiting.feishu.cn/docx/WjnddP7BCok0GIx2qTEcBAGQnhf",
+    "submitter": "兔力-陈勉",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、前端组开发已完成；\n2、服务端、运营支撑组待排期；\n3、测试待所有开发任务排期后排期",
+    "updateDate": "2026.03.24",
+    "expect": "2026.02.27",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-海外（内部需求）",
+    "task": "[任务卡]【雷霆+JoyBox】安卓Pixel 6a设备登录后顶部不显示欢迎提示语-20250704",
+    "link": "https://leiting.feishu.cn/docx/EZ1BdNgOoo8fZpxIzZrce3KgnfA",
+    "submitter": "林庆钿",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、开发问题已修复，回归验收中\n2、发版时间待评估",
+    "updateDate": "2026.03.26",
+    "expect": "2025.09.30",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-海外（内部需求）",
+    "task": "[任务卡]【JoyBoxSDK】-3.0.0版本更新计划-20251021",
+    "link": "",
+    "submitter": "邹志鹏",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、分阶段更新：\n第四批次：已出包，待研发返回包体验收",
+    "updateDate": "2026.03.26",
+    "expect": "2025.12.31",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "技术中台基建类需求",
+    "game": "技术基建-海外（内部需求）",
+    "task": "【JoyBoxSDK】v3.1.0版本需求-20251110",
+    "link": "",
+    "submitter": "邹志鹏",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、开发&联调（Android&iOS）已完成，epic充值校验接口待联调验收；\n2、测试待排期",
+    "updateDate": "2026.01.06",
+    "expect": "2025.11.30",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "用增需求",
+    "game": "用增-国内",
+    "task": "[任务卡]【充值平台（国内）】-v4.1.8版本（新增限时累充返利活动）-20260205",
+    "link": "https://leiting.feishu.cn/docx/U2e7dFrMLolPDVxOu8ScvH3inAe",
+    "submitter": "李逸欢",
+    "avatar": "",
+    "status": "已上线",
+    "update": "2026.04.03已上线",
+    "updateDate": "2026.04.03",
+    "expect": "2026.03.31",
+    "eta": "2026.04.03",
+    "anomaly": "无"
+  },
+  {
+    "studio": "用增需求",
+    "game": "用增-国内",
+    "task": "[任务卡]【充值平台（国内）】-v4.1.8版本（新增限时累充返利活动）-20260205",
+    "link": "https://leiting.feishu.cn/docx/U2e7dFrMLolPDVxOu8ScvH3inAe",
+    "submitter": "李逸欢",
+    "avatar": "",
+    "status": "已上线",
+    "update": "2026.04.03已上线",
+    "updateDate": "2026.04.03",
+    "expect": "2026.03.31",
+    "eta": "2026.04.03",
+    "anomaly": "无"
+  },
+  {
+    "studio": "用增需求",
+    "game": "用增-国内",
+    "task": "[任务卡]【用增基建】-调研使用claude code迁移登录接口-20260319",
+    "link": "https://my.feishu.cn/wiki/PghgwYROeiQM13kOBZxcX0WAnZg",
+    "submitter": "潘虹余",
+    "avatar": "",
+    "status": "已上线",
+    "update": "2026.04.02已完成（无需发布）",
+    "updateDate": "2026.04.09",
+    "expect": "2026.03.27",
+    "eta": "2026.04.02",
+    "anomaly": "无"
+  },
+  {
+    "studio": "用增需求",
+    "game": "用增-国内",
+    "task": "[任务卡]【微社区&会员APP】-关闭修改话题通知-202603231350",
+    "link": "https://my.feishu.cn/docx/C6ordCHq1o511cx3ryHc6O4qn3g",
+    "submitter": "张世鑫",
+    "avatar": "",
+    "status": "已上线",
+    "update": "2026.03.27已上线",
+    "updateDate": "2026.03.27",
+    "expect": "2026.03.25",
+    "eta": "2026.03.27",
+    "anomaly": "无"
+  },
+  {
+    "studio": "用增需求",
+    "game": "用增-国内",
+    "task": "[任务卡]【业务预警系统】-用增核心业务埋点和预警（模板活动）-20260126",
+    "link": "https://leiting.feishu.cn/wiki/EbrUwK99Eib0nukuMs8cvaBYnUh",
+    "submitter": "段旭",
+    "avatar": "",
+    "status": "待上线",
+    "update": "开发&测试已完成，待上线，发版时间待评估",
+    "updateDate": "2026.03.26",
+    "expect": "2026.02.27",
+    "eta": "发版时间待评估",
+    "anomaly": "无"
+  },
+  {
+    "studio": "用增需求",
+    "game": "用增-国内",
+    "task": "[任务卡]【业务预警系统】-用增核心业务埋点和预警（积分商城）-20260126",
+    "link": "https://leiting.feishu.cn/wiki/CbS5wTgTmiSLb7krI3icKxHgnrc",
+    "submitter": "段旭",
+    "avatar": "",
+    "status": "待上线",
+    "update": "开发&测试已完成，待上线，发版时间待评估",
+    "updateDate": "2026.03.26",
+    "expect": "2026.02.27",
+    "eta": "发版时间待评估",
+    "anomaly": "无"
+  },
+  {
+    "studio": "用增需求",
+    "game": "用增-国内",
+    "task": "[任务卡]【雷霆会员APP】-V2.0游戏资料卡优化-20260121",
+    "link": "https://leiting.feishu.cn/docx/CR3cdCfbnoHBLBx1PrUcPHJEnth",
+    "submitter": "李逸欢",
+    "avatar": "",
+    "status": "待上线",
+    "update": "开发&测试已完成，待上线，发版时间待评估",
+    "updateDate": "2026.03.12",
+    "expect": "2026.01.30",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "用增需求",
+    "game": "用增-国内",
+    "task": "[任务卡]【抖店发货系统】-增加“去使用”功能回调url-20260228",
+    "link": "https://leiting.feishu.cn/docx/VLCtdhF4Ko9DrixJ9xncgI3Znad",
+    "submitter": "杜婕",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、开发进行中；\n2、测试验收中，预计2026.04.10验收完成",
+    "updateDate": "2026.04.09",
+    "expect": "2026.03.31",
+    "eta": "2026.04.10",
+    "anomaly": "无"
+  },
+  {
+    "studio": "用增需求",
+    "game": "用增-国内",
+    "task": "[任务卡]【积分商城（国内）】-配置商品新增审批流、操作记录-20260225",
+    "link": "https://leiting.feishu.cn/docx/O8i6dHjJNouqixxymVsctAB5nC2",
+    "submitter": "李逸欢",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、用增开发中，预计2026.04.16完成；\n2、测试待排期",
+    "updateDate": "2026.04.09",
+    "expect": "2026.03.31",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "用增需求",
+    "game": "用增-国内",
+    "task": "[任务卡]【海外充值平台】-订单管理or数数增加邮箱导出-2026年3月18日",
+    "link": "https://my.feishu.cn/wiki/XS3hwbdXni7EvIkfYHAcDBc9njh",
+    "submitter": "张世鑫",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、开发完成，待需求方验收",
+    "updateDate": "2026.04.09",
+    "expect": "2026.04.01",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "用增需求",
+    "game": "用增-国内",
+    "task": "[任务卡]【用增基建（国内）】-用增社区内容拆分-20260304",
+    "link": "https://leiting.feishu.cn/docx/BUYrdXa5Goyt7SxQ1qNceiIWnbd",
+    "submitter": "肖长发",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、开发&测试已完成，待发版",
+    "updateDate": "2026.04.09",
+    "expect": "2026.03.27",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "用增需求",
+    "game": "用增-国内",
+    "task": "[任务卡]【抖店小程序】-增加抖店小程序配置后台+活动模板改造-提单日期",
+    "link": "https://leiting.feishu.cn/docx/EmGHdzmgsoNbgWxiHUgc7oMQnce",
+    "submitter": "李逸欢",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、开发已完成；\n2、测试已排期，工期：2026.04.15~2026.04.16",
+    "updateDate": "2026.04.09",
+    "expect": "2026.03.05",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "用增需求",
+    "game": "用增-国内",
+    "task": "[任务卡]【用增系统】-用增系统账号和登录拆分-20260319",
+    "link": "https://my.feishu.cn/wiki/EyJowhogbiT9pDklM80czC5an5b",
+    "submitter": "段旭",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、服务端开发中，工期：2026.03.23~2026.04.10；\n2、服务端其他子任务待排期；\n3、测试待排期",
+    "updateDate": "2026.04.09",
+    "expect": "2026.07.01",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "用增需求",
+    "game": "用增-国内",
+    "task": "[任务卡]【用增组合活动模板】-调整统计模块展示逻辑-20260205",
+    "link": "https://leiting.feishu.cn/docx/OP6ddo3FnolQTvxmZ30cpTrYnEg",
+    "submitter": "李逸欢",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、开发完成；\n2、测试已排期，工期：2026.04.15~2026.04.16",
+    "updateDate": "2026.04.09",
+    "expect": "2026.04.01",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "用增需求",
+    "game": "用增-国内",
+    "task": "[任务卡]【业务预警系统】-用增核心业务埋点和预警（福利站）-20260126",
+    "link": "https://leiting.feishu.cn/docx/Pd77dOmi8oLpjixWYdxcRQEanCc",
+    "submitter": "段旭",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、开发已完成；\n2、测试已排期，工期：2026.04.01~2026.04.10",
+    "updateDate": "2026.04.09",
+    "expect": "2026.02.27",
+    "eta": "2026.04.10",
+    "anomaly": "无"
+  },
+  {
+    "studio": "用增需求",
+    "game": "用增-国内",
+    "task": "[任务卡]【国内充值平台】-单商品合并加购功能-20260317",
+    "link": "https://my.feishu.cn/docx/IbEvdL7bgohlMSxWLhVc4UxxnWd",
+    "submitter": "李逸欢",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、开发进行中，联调时间待排期；\n2、测试待排期",
+    "updateDate": "2026.03.26",
+    "expect": "2026.04.28",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "用增需求",
+    "game": "用增-国内",
+    "task": "[任务卡]【雷霆村系统】-会员积分商城P0级压测计划-20260225",
+    "link": "https://leiting.feishu.cn/docx/D1bEdkniXoKdfFxj2VYcEgpinEg",
+    "submitter": "李逸欢",
+    "avatar": "",
+    "status": "进行中",
+    "update": "压测环境搭建完毕，验收无问题，待测试",
+    "updateDate": "2026.03.26",
+    "expect": "2026.03.31",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "用增需求",
+    "game": "用增-国内",
+    "task": "[任务卡]【用增社区小程序】-提示文案调整-20260317",
+    "link": "https://leiting.feishu.cn/docx/MdZadSk0PomnPwxhl6sc8KNUn5g",
+    "submitter": "李逸欢",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、开发已完成；\n2、测试待排期",
+    "updateDate": "2026.03.19",
+    "expect": "2026.03.18",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "用增需求",
+    "game": "用增-国内",
+    "task": "[任务卡]【雷霆会员APP】-更改帖子刷新逻辑和生日弹窗逻辑-20260128",
+    "link": "https://leiting.feishu.cn/docx/OQgadSGddok1O7xsPZCcKOfenoe",
+    "submitter": "91-肖文琛",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、客户端开发已完成；\n2、测试待排期",
+    "updateDate": "2026.03.03",
+    "expect": "2026.02.02",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "用增需求",
+    "game": "用增-海外",
+    "task": "[任务卡]【海外积分商城】-V1.0产品需求-20260120",
+    "link": "https://leiting.feishu.cn/docx/F9JbdcofdowXhnxjl0uc9rdknxd",
+    "submitter": "李逸欢",
+    "avatar": "",
+    "status": "已上线",
+    "update": "2026.04.09已上线",
+    "updateDate": "2026.04.09",
+    "expect": "2026.03.26",
+    "eta": "2026.04.09",
+    "anomaly": "无"
+  },
+  {
+    "studio": "用增需求",
+    "game": "用增-海外",
+    "task": "[任务卡]【三方支付（海外）】-v4.1.4版本-增加海外积分商城相关功能-20260210",
+    "link": "https://leiting.feishu.cn/docx/PAg6dnzodonktQxPbYWcEFfEnxh",
+    "submitter": "李逸欢",
+    "avatar": "",
+    "status": "已上线",
+    "update": "2026.04.09已上线",
+    "updateDate": "2026.04.09",
+    "expect": "2026.03.26",
+    "eta": "2026.04.09",
+    "anomaly": "无"
+  },
+  {
+    "studio": "用增需求",
+    "game": "用增-海外",
+    "task": "[任务卡]【三方支付网站（海外）】-v4.1.5版本-美区专属链接-20260303",
+    "link": "https://leiting.feishu.cn/docx/U2tsdD58joqVRKxmGZPcTJMmnSg",
+    "submitter": "李逸欢",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、用增开发完成\n2、测试待已排期，工期：2026.04.13~2026.04.14",
+    "updateDate": "2026.04.09",
+    "expect": "2026.03.31",
+    "eta": "2026.04.14",
+    "anomaly": "无"
+  },
+  {
+    "studio": "用增需求",
+    "game": "用增-海外",
+    "task": "[任务卡]【海外充值平台】-V4.1.8版本-税率计算功能-20260324",
+    "link": "https://leiting.feishu.cn/docx/XJJ9dPnV9oDenRxonFIc9ZsAnZE",
+    "submitter": "李逸欢",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、用增开发已完成；\n2、测试待排期",
+    "updateDate": "2026.04.09",
+    "expect": "2026.04.30",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "用增需求",
+    "game": "用增-海外",
+    "task": "[任务卡]【三方支付（海外）】-v4.1.7（判定用户归属地相关需求）-20260205",
+    "link": "https://leiting.feishu.cn/docx/SjwjdHTlroeuDUxjvrecoJD7nEh",
+    "submitter": "李逸欢",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、用增开发已完成；\n2、测试已排期，工期：2026.04.21~2026.04.22",
+    "updateDate": "2026.04.09",
+    "expect": "2026.03.26",
+    "eta": "2026.04.22",
+    "anomaly": "无"
+  },
+  {
+    "studio": "用增需求",
+    "game": "用增-海外",
+    "task": "[任务卡]【海外VIP系统】-V1.2版本需求-20260302",
+    "link": "https://leiting.feishu.cn/docx/MPTkdJ2EJocNLcxidTFcstNpnfd",
+    "submitter": "李逸欢",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、用增前端组开发完成；\n2、用增服务端开发中，工期：2026.04.09~2026.04.10；\n3、测试已排期，工期：2026.04.23~2026.04.27",
+    "updateDate": "2026.04.09",
+    "expect": "2026.04.15",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  },
+  {
+    "studio": "用增需求",
+    "game": "用增-海外",
+    "task": "[任务卡]【三方支付网站（海外）】-v4.1.6版本-自动化预警功能二期&页签优化-20260225",
+    "link": "https://leiting.feishu.cn/docx/J3pedANL2ovfH7xnqJgcyYsFnSe",
+    "submitter": "李逸欢",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、用增开发已完成；\n2、测试已排期，工期：2026.04.17~2026.04.20",
+    "updateDate": "2026.04.09",
+    "expect": "2026.03.13",
+    "eta": "2026.04.20",
+    "anomaly": "无"
+  },
+  {
+    "studio": "用增需求",
+    "game": "用增-海外",
+    "task": "[任务卡]【三方充值网站（海外）】-匹配一念逍遥欧美订单的国家地区-20260313",
+    "link": "https://leiting.feishu.cn/docx/E9thdvGyXoAbcPxZCQZc6Zz9nQ3",
+    "submitter": "李逸欢",
+    "avatar": "",
+    "status": "进行中",
+    "update": "1、用增开发已完成；\n2、测试待排期",
+    "updateDate": "2026.03.19",
+    "expect": "2026.03.17",
+    "eta": "暂未排期",
+    "anomaly": "无"
+  }
+];
+
+// ── 管理员编辑持久化（localStorage） ──
+const EDITS_KEY   = 'wr_edits';
+const ADDED_KEY   = 'wr_added';
+const VER_KEY     = 'wr_data_ver';
+const DATA_VERSION = '1775800925271';
+
+// 每次加载时彻底清除历史 localStorage 编辑覆盖，确保数据源始终为准
+// UI 编辑仅在当前会话内有效，刷新后恢复 sync 数据
+(function clearPersistedEdits() {
+  try {
+    localStorage.removeItem(EDITS_KEY);
+    localStorage.removeItem(ADDED_KEY);
+    localStorage.removeItem(VER_KEY);
+  } catch(e) {}
+})();
+
+const STATUS_MAP = {
+  "已上线":   ["status-online",    "已上线"],
+  "进行中":   ["status-ongoing",   "进行中"],
+  "待排期":   ["status-pending",   "待排期"],
+  "暂未排期": ["status-pending",   "暂未排期"],
+  "已完成":   ["status-done",      "已完成"],
+  "已排期":   ["status-scheduled", "已排期"],
+  "待上线":   ["status-online",    "待上线"],
+  "停滞":     ["status-other",     "停滞"],
+};
+
+// 状态 → CSS class（用于 select 着色）
+const STATUS_CLASS = {
+  "已上线": "s-online", "已完成": "s-done", "待上线": "s-online",
+  "进行中": "s-ongoing",
+  "已排期": "s-scheduled",
+  "待排期": "s-pending", "暂未排期": "s-pending",
+  "停滞":   "s-stalled",
+};
+function getStatusClass(s) { return STATUS_CLASS[s] || "s-other"; }
+
+// 所有状态选项
+const ALL_STATUSES = ["已上线","待上线","进行中","已排期","待排期","暂未排期","已完成","停滞"];
+
+// 日期转换："2026.04.30" → "2026-04-30"（供 date input 使用）
+function toDateInput(s) {
+  if (!s) return "";
+  const m = s.match(/(\d{4})[.\-\/](\d{1,2})[.\-\/](\d{1,2})/);
+  if (!m) return "";
+  return `${m[1]}-${m[2].padStart(2,"0")}-${m[3].padStart(2,"0")}`;
+}
+// "2026-04-30" → "2026.04.30"
+function fromDateInput(s) {
+  if (!s) return "";
+  return s.replace(/-/g, ".");
+}
+
+// 初始化 updateDate：从 update 文本提取最新日期
+ALL_DATA.forEach(r => {
+  if (!r.updateDate) {
+    const m = (r.update || "").match(/\d{4}[.\-\/]\d{1,2}[.\-\/]\d{1,2}/g);
+    r.updateDate = m ? m[m.length - 1].replace(/[\/\-]/g, ".") : "";
+  }
+});
+
+// 清除无效数据（无任务卡名称 或 无提单人）
+for (let i = ALL_DATA.length - 1; i >= 0; i--) {
+  if (!ALL_DATA[i].task?.trim() || !ALL_DATA[i].submitter?.trim()) {
+    ALL_DATA.splice(i, 1);
+  }
+}
+
+// 当周范围判断
+function getCurrentWeekRange() {
+  const now = new Date();
+  const day = now.getDay();
+  const mon = new Date(now);
+  mon.setDate(now.getDate() - (day === 0 ? 6 : day - 1));
+  mon.setHours(0, 0, 0, 0);
+  const sun = new Date(mon);
+  sun.setDate(mon.getDate() + 6);
+  sun.setHours(23, 59, 59, 999);
+  return { start: mon, end: sun };
+}
+
+function isCurrentWeek(dateStr) {
+  if (!dateStr) return false;
+  const m = dateStr.match(/(\d{4})[.\-\/](\d{1,2})[.\-\/](\d{1,2})/);
+  if (!m) return false;
+  const d = new Date(+m[1], +m[2] - 1, +m[3]);
+  const { start, end } = getCurrentWeekRange();
+  return d >= start && d <= end;
+}
+
+// 已上线且超过本周（应移出主任务区，仅在已上线汇总区显示）
+function isOnlineOutdated(r) {
+  if (r.status !== "已上线") return false;
+  if (!r.updateDate) return false;
+  return !isCurrentWeek(r.updateDate);
+}
+
+// 渲染历史已上线区（受工作室/游戏筛选影响）
+function renderOnlineSection() {
+  let outdated;
+  const { studio, game } = getFilters();
+  if (isMyWorkspaceActive) {
+    // 个人工作台：展示当前用户全部已上线记录（含当周）
+    const cur = getCurrentUser();
+    const myName = cur ? (cur.display || cur.name) : '';
+    outdated = ALL_DATA.filter(r =>
+      r.status === '已上线' &&
+      r.submitter === (myWorkspaceSubmitter || myName)
+    );
+  } else {
+    // 工作室视图：全部已上线记录，受工作室/游戏筛选约束
+    outdated = ALL_DATA.filter(r => {
+      if (r.status !== '已上线') return false;
+      if (studio && r.studio !== studio) return false;
+      if (game   && r.game   !== game)   return false;
+      return true;
+    });
+  }
+  const sec = document.getElementById("online-section");
+  if (!outdated.length) { sec.style.display = "none"; return; }
+  sec.style.display = "";
+  document.getElementById("online-section-count").textContent = outdated.length + " 条";
+
+  // 按提单人分组，复用主区域的渲染逻辑（只取表格 HTML）
+  const grouped = {};
+  outdated.forEach(r => {
+    (grouped[r.submitter] = grouped[r.submitter] || []).push(r);
+  });
+  document.getElementById("online-section-body").innerHTML =
+    Object.entries(grouped).map(([name, rows]) => {
+      const rowsHtml = rows.map(r => `
+        <tr>
+          <td style="padding:8px 16px;font-size:12px;color:var(--text-secondary)">${r.studio || "—"}</td>
+          <td style="padding:8px 16px;font-size:12px">${r.game || "—"}</td>
+          <td style="padding:8px 16px;font-size:13px">
+            ${r.link ? `<a href="${r.link}" target="_blank" rel="noopener" style="color:var(--primary);text-decoration:none">${r.task}</a>` : r.task}
+          </td>
+          <td style="padding:8px 16px"><span class="badge status-online">已上线</span></td>
+          <td style="padding:8px 16px;font-size:12px;color:var(--text-muted)">${r.updateDate || "—"}</td>
+        </tr>`).join("");
+      return `
+        <div style="border-bottom:1px solid var(--border)">
+          <div style="display:flex;align-items:center;gap:8px;padding:8px 16px;background:#f8fffe">
+            <div class="avatar-fallback" style="background:#059669;width:24px;height:24px;font-size:11px">${name[0]}</div>
+            <span style="font-size:13px;font-weight:600">${name}</span>
+            <span style="font-size:11px;color:#059669;background:#d1fae5;padding:1px 8px;border-radius:20px">${rows.length} 条</span>
+          </div>
+          <table style="width:100%;border-collapse:collapse">
+            <thead><tr style="background:var(--bg)">
+              <th style="padding:6px 16px;font-size:11px;font-weight:600;color:var(--text-secondary);text-align:left;width:13%">工作室</th>
+              <th style="padding:6px 16px;font-size:11px;font-weight:600;color:var(--text-secondary);text-align:left;width:15%">游戏/项目</th>
+              <th style="padding:6px 16px;font-size:11px;font-weight:600;color:var(--text-secondary);text-align:left">任务卡</th>
+              <th style="padding:6px 16px;font-size:11px;font-weight:600;color:var(--text-secondary);text-align:left;width:8%">状态</th>
+              <th style="padding:6px 16px;font-size:11px;font-weight:600;color:var(--text-secondary);text-align:left;width:10%">上线日期</th>
+            </tr></thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>`;
+    }).join("");
+}
+
+function badge(status) {
+  const [cls, label] = STATUS_MAP[status] || ["status-other", status || "—"];
+  return `<span class="badge ${cls}">${label}</span>`;
+}
+
+function avatarHtml(name, url) {
+  const init = name ? name[0] : "?";
+  return url
+    ? `<img class="avatar" src="${url}" alt="${name}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><div class="avatar-fallback" style="display:none">${init}</div>`
+    : `<div class="avatar-fallback">${init}</div>`;
+}
+
+function render(data) {
+  const container = document.getElementById("cards-container");
+  if (!data.length) {
+    container.innerHTML = '<div class="empty">暂无符合条件的记录</div>';
+    document.getElementById("result-count").textContent = "0 条";
+    return;
+  }
+
+  // 按提单人分组
+  const STATUS_SORT_ORDER = ["已上线","已完成","待上线","进行中","已排期","停滞"];
+  const statusRank = s => { const i = STATUS_SORT_ORDER.indexOf(s); return i === -1 ? 99 : i; };
+  // 进度更新时间转数值，越新越大
+  const dateVal = d => {
+    if (!d) return 0;
+    const m = d.match(/(\d{4})[.\-\/](\d{1,2})[.\-\/](\d{1,2})/);
+    return m ? parseInt(m[1])*10000 + parseInt(m[2])*100 + parseInt(m[3]) : 0;
+  };
+  const groups = {};
+  for (const r of data) {
+    if (!groups[r.submitter]) groups[r.submitter] = { avatar: r.avatar, items: [] };
+    groups[r.submitter].items.push(r);
+  }
+  // 每个提单人内部按状态排序
+  for (const g of Object.values(groups)) {
+    g.items.sort((a, b) => {
+      const sr = statusRank(a.status) - statusRank(b.status);
+      if (sr !== 0) return sr;
+      return dateVal(b.updateDate) - dateVal(a.updateDate);
+    });
+  }
+
+  let totalCount = 0;
+  const html = Object.entries(groups)
+    .sort(([a],[b]) => a.localeCompare(b, "zh"))
+    .map(([name, group]) => {
+      totalCount += group.items.length;
+      const rowsHtml = group.items.map(item => {
+        const idx = ALL_DATA.indexOf(item);
+        const TASK_MAX = 49;
+        const taskText = item.task.length > TASK_MAX ? item.task.slice(0, TASK_MAX) + '...' : item.task;
+        const taskDisplay = item.link
+          ? `<a href="${item.link}" target="_blank" class="task-link" title="${item.task}">${taskText}</a>`
+          : `<span class="task-no-link" title="${item.task}">${taskText}</span>`;
+        const update = (item.update || "—").replace(/\n/g, "<br>");
+        const anomalyFull = item.anomaly || "无";
+        const anomalyCls = (anomalyFull !== "无" && anomalyFull !== "" && anomalyFull !== "—") ? "anomaly-warn" : "";
+        const ANOMALY_LIMIT = 20;
+        const anomalyCell = anomalyFull.length > ANOMALY_LIMIT
+          ? `<span class="anomaly-short ${anomalyCls}">${anomalyFull}</span><button class="btn-anomaly-detail" data-anomaly="${anomalyFull.replace(/"/g,'&quot;')}">查看详情</button>`
+          : `<span class="${anomalyCls}">${anomalyFull}</span>`;
+        const sc = getStatusClass(item.status);
+        const statusOpts = ALL_STATUSES.map(s =>
+          `<option value="${s}"${s===item.status?" selected":""}>${s}</option>`).join("");
+        const udVal = toDateInput(item.updateDate || "");
+        return `<tr>
+          <td class="col-check"><input type="checkbox" class="row-checkbox" data-idx="${idx}"></td>
+          <td class="col-task">${taskDisplay}</td>
+          <td class="col-status"><select class="status-select ${sc}" data-idx="${idx}">${statusOpts}</select></td>
+          <td class="col-update">${update}</td>
+          <td class="col-update-date"><input type="date" class="inline-date" data-idx="${idx}" data-field="updateDate" value="${udVal}" title="进度更新时间"></td>
+          <td class="col-date"><input type="date" class="inline-date" data-idx="${idx}" data-field="expect" value="${toDateInput(item.expect)}" title="期望完成时间"></td>
+          <td class="col-date"><input type="date" class="inline-date" data-idx="${idx}" data-field="eta" value="${(item.eta && item.eta !== '暂未排期') ? toDateInput(item.eta) : ''}" title="发版时间"></td>
+          <td class="col-anomaly">${anomalyCell}</td>
+          <td class="col-action">
+            <button class="btn-edit" data-idx="${idx}" title="编辑">
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M11 2l3 3-8 8H3v-3l8-8z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+            </button>
+            <button class="btn-delete" data-idx="${idx}" title="删除">
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M2 4h12M5 4V2h6v2M6 7v5M10 7v5M3 4l1 10h8l1-10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </td>
+        </tr>`;
+      }).join("");
+
+      return `
+      <section class="person-section">
+        <div class="person-header">
+          <div class="person-identity">
+            ${avatarHtml(name, group.avatar)}
+            <span class="person-name">${name}</span>
+          </div>
+          <span class="person-count">${group.items.length} 条需求</span>
+        </div>
+        <div class="task-list">
+          <table class="task-table">
+            <thead><tr>
+              <th class="col-check"><input type="checkbox" class="row-checkbox header-check" title="全选"></th>
+              <th class="col-task">任务卡</th>
+              <th class="col-status">状态</th>
+              <th class="col-update">本周进展</th>
+              <th class="col-update-date">进度更新时间</th>
+              <th class="col-date">期望完成时间</th>
+              <th class="col-date">发版时间</th>
+              <th class="col-anomaly">异常情况</th>
+              <th class="col-action"></th>
+            </tr></thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+      </section>`;
+    }).join("");
+
+  container.innerHTML = html;
+  document.getElementById("result-count").textContent = `共 ${totalCount} 条`;
+}
+
+// ── 本周动态 ──
+const SUMMARY_STATUS_ORDER = [
+  { label: "已上线",  statuses: ["已上线","已完成"], dot: "#10b981" },
+  { label: "待上线",  statuses: ["待上线"],          dot: "#06b6d4" },
+  { label: "进行中",  statuses: ["进行中"],          dot: "#3b82f6" },
+  { label: "已排期",  statuses: ["已排期"],          dot: "#8b5cf6" },
+  { label: "停滞",    statuses: ["停滞"],            dot: "#ef4444" },
+];
+
+function renderSummary() {
+  const body = document.getElementById("summary-body");
+  let totalShown = 0;
+
+  // 按当前侧边栏/筛选选中的工作室-游戏 + 当周 updateDate 过滤
+  const { studio, game, submitter } = getFilters();
+  let scopeData = ALL_DATA.filter(r => isCurrentWeek(r.updateDate));
+  if (studio)    scopeData = scopeData.filter(r => r.studio    === studio);
+  if (game)      scopeData = scopeData.filter(r => r.game      === game);
+  if (submitter) scopeData = scopeData.filter(r => r.submitter === submitter);
+
+  // 更新标题提示
+  const titleEl = document.querySelector(".summary-header-title");
+  const { start, end } = getCurrentWeekRange();
+  const fmt = d => `${d.getMonth()+1}/${d.getDate()}`;
+  const weekRange = `${fmt(start)}~${fmt(end)}`;
+  if (titleEl) {
+    const scope = game ? game : studio ? studio : "全部工作室";
+    titleEl.textContent = `${scope} · 本周动态（${weekRange}）`;
+  }
+
+  // 按工作室 → 游戏分组
+  const studioMap = {};
+  scopeData.forEach(r => {
+    const s = r.studio || "（未分类）";
+    const g = r.game || "";
+    if (!studioMap[s]) studioMap[s] = {};
+    if (!studioMap[s][g]) studioMap[s][g] = [];
+    studioMap[s][g].push(r);
+  });
+
+  const studioHtml = Object.entries(studioMap).map(([studio, gameMap]) => {
+    const gamesHtml = Object.entries(gameMap).map(([game, items]) => {
+      const statusGroupsHtml = SUMMARY_STATUS_ORDER.map(sg => {
+        const group = items.filter(r => sg.statuses.includes(r.status));
+        if (!group.length) return "";
+        totalShown += group.length;
+        const rows = group.map(item => {
+          const TASK_MAX = 49;
+          const taskText = item.task.length > TASK_MAX ? item.task.slice(0, TASK_MAX) + '...' : item.task;
+          const taskDisplay = item.link
+            ? `<a href="${item.link}" target="_blank" class="task-link" title="${item.task}">${taskText}</a>`
+            : `<span title="${item.task}">${taskText}</span>`;
+          const updateText = (item.update || "—").replace(/\n/g, " ").trim();
+          return `<tr>
+            <td class="s-col-task">${taskDisplay}</td>
+            <td class="s-col-status"><span class="badge ${STATUS_MAP[item.status]?.[0]||"status-other"}">${item.status||"—"}</span></td>
+            <td class="s-col-update"><span class="s-update-text">${updateText}</span></td>
+          </tr>`;
+        }).join("");
+        return `<div class="summary-group">
+          <div class="summary-group-hd">
+            <span class="summary-group-dot" style="background:${sg.dot}"></span>
+            <span class="summary-group-name">${sg.label}</span>
+            <span class="summary-group-cnt">${group.length} 条</span>
+          </div>
+          <table class="summary-table"><tbody>${rows}</tbody></table>
+        </div>`;
+      }).join("");
+      if (!statusGroupsHtml) return "";
+      return `<div class="summary-game">
+        ${game ? `<div class="summary-game-hd">${game}</div>` : ''}
+        ${statusGroupsHtml}
+      </div>`;
+    }).join("");
+    if (!gamesHtml) return "";
+    return `<div class="summary-studio">
+      <div class="summary-studio-hd">${studio}</div>
+      ${gamesHtml}
+    </div>`;
+  }).join("");
+
+  body.innerHTML = studioHtml || '<div class="empty" style="padding:24px">暂无数据</div>';
+  document.getElementById("summary-total").textContent = `${totalShown} 条`;
+}
+
+function getFilters() {
+  return {
+    studio:    document.getElementById("f-studio").value,
+    game:      document.getElementById("f-game").value,
+    // 个人工作台模式下，直接用解析后的提单人名，不依赖 select 的 option 是否存在
+    submitter: isMyWorkspaceActive ? myWorkspaceSubmitter : document.getElementById("f-submitter").value,
+    search:    document.getElementById("f-search").value.trim(),
+    status:    document.getElementById("f-status").value,
+  };
+}
+
+function updateSelectStyle(id) {
+  const el = document.getElementById(id);
+  if (el.value) el.classList.add("has-value");
+  else el.classList.remove("has-value");
+  if (ssInstances[id]) ssInstances[id].refresh();
+}
+
+function applyFilter() {
+  const { studio, game, submitter, search, status } = getFilters();
+  const kw = search.toLowerCase();
+  const filtered = ALL_DATA.filter(r =>
+    !isOnlineOutdated(r) &&                                              // 超期已上线不在主区显示
+    (!studio    || r.studio    === studio)    &&
+    (!game      || r.game      === game)      &&
+    (!submitter || r.submitter === submitter) &&
+    (!status    || r.status    === status)    &&
+    (!kw        || (r.task || "").toLowerCase().includes(kw))
+  );
+  updateSelectStyle("f-studio");
+  updateSelectStyle("f-game");
+  updateSelectStyle("f-submitter");
+  updateSelectStyle("f-status");
+  render(filtered);
+  renderOnlineSection();
+  renderSummary();
+}
+
+// 筛选联动：选工作室后清空游戏/提单人/搜索，再更新游戏下拉
+document.getElementById("f-studio").addEventListener("change", function() {
+  const studio = this.value;
+  // 清空其他筛选
+  document.getElementById("f-game").value = "";
+  document.getElementById("f-submitter").value = "";
+  document.getElementById("f-search").value = "";
+  const gameSelect = document.getElementById("f-game");
+  const games = studio
+    ? [...new Set(ALL_DATA.filter(r => r.studio === studio && r.game).map(r => r.game))]
+    : [...new Set(ALL_DATA.map(r => r.game).filter(Boolean))];
+  gameSelect.innerHTML = '<option value="">全部游戏</option>' +
+    games.map(g => `<option value="${g}">${g}</option>`).join("");
+  applyFilter();
+});
+document.getElementById("f-game").addEventListener("change", applyFilter);
+document.getElementById("f-submitter").addEventListener("change", applyFilter);
+document.getElementById("f-search").addEventListener("input", applyFilter);
+document.getElementById("f-status").addEventListener("change", applyFilter);
+
+document.getElementById("btn-reset").addEventListener("click", () => {
+  document.getElementById("f-studio").value = "";
+  document.getElementById("f-game").innerHTML = '<option value="">全部游戏</option>' +
+    [...new Set(ALL_DATA.map(r => r.game).filter(Boolean))].map(g => `<option value="${g}">${g}</option>`).join("");
+  document.getElementById("f-game").value = "";
+  document.getElementById("f-submitter").value = "";
+  document.getElementById("f-search").value = "";
+  document.getElementById("f-status").value = "";
+  // 重置侧边栏高亮
+  document.querySelectorAll(".nav-studio, .nav-game").forEach(el => el.classList.remove("active"));
+  applyFilter();
+});
+
+// 侧边栏顶部"全部工作室·本周动态"按钮
+document.getElementById("sidebar-home-btn").addEventListener("click", () => {
+  document.getElementById("f-studio").value = "";
+  document.getElementById("f-game").value = "";
+  document.getElementById("f-submitter").value = "";
+  document.getElementById("f-search").value = "";
+  refreshSearchSelects();
+  document.querySelectorAll(".nav-studio, .nav-game").forEach(e => e.classList.remove("active"));
+  document.getElementById("sidebar-home-btn").classList.add("active");
+  document.getElementById("sidebar-my-btn").classList.remove("active");
+  deactivateMyWorkspace();
+  document.getElementById("filter-panel").style.display = "none";
+  document.getElementById("online-section").style.display = "none";
+  document.getElementById("cards-container").innerHTML =
+    '<div class="empty" style="padding:48px 20px">' +
+    '<svg width="36" height="36" viewBox="0 0 24 24" fill="none" style="margin:0 auto 12px;display:block;opacity:.3"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z" stroke="currentColor" stroke-width="1.5"/><path d="M9 22V12h6v10" stroke="currentColor" stroke-width="1.5"/></svg>' +
+    '<div>请从左侧导航栏选择工作室或游戏，查看详细任务列表</div>' +
+    '</div>';
+  document.getElementById("result-count").textContent = "";
+  renderSummary();
+});
+
+// 个人工作台状态
+let isMyWorkspaceActive = false;
+let myWorkspaceSubmitter = ''; // 个人工作台当前用户对应的提单人名（解析后）
+// 个人工作台独立筛选状态
+let myWorkspaceFilter = { studio: '', game: '', submitter: '', search: '', status: '' };
+// 工作室视图筛选状态（切换回工作室时恢复）
+let studioFilter = { studio: '', game: '', submitter: '', search: '', status: '' };
+
+function saveCurrentFilterTo(target) {
+  target.studio    = document.getElementById("f-studio").value;
+  target.game      = document.getElementById("f-game").value;
+  target.submitter = document.getElementById("f-submitter").value;
+  target.search    = document.getElementById("f-search").value;
+  target.status    = document.getElementById("f-status").value;
+}
+
+function restoreFilterFrom(source) {
+  document.getElementById("f-studio").value    = source.studio    || "";
+  document.getElementById("f-game").value      = source.game      || "";
+  document.getElementById("f-submitter").value = source.submitter || "";
+  document.getElementById("f-search").value    = source.search    || "";
+  document.getElementById("f-status").value    = source.status    || "";
+}
+
+// 激活个人工作台（传入姓名）
+function activateMyWorkspace(name) {
+  if (!isMyWorkspaceActive) {
+    // 保存当前工作室筛选状态
+    saveCurrentFilterTo(studioFilter);
+  }
+  isMyWorkspaceActive = true;
+  document.querySelectorAll(".nav-studio, .nav-game").forEach(e => e.classList.remove("active"));
+  document.getElementById("sidebar-home-btn").classList.remove("active");
+  document.getElementById("sidebar-my-btn").classList.add("active");
+  // 个人工作台：在 ALL_DATA 提单人列表中找最佳匹配（支持部分匹配，解决账号名与飞书名不一致问题）
+  const submitters = [...new Set(ALL_DATA.map(r => r.submitter).filter(Boolean))];
+  const resolvedName = submitters.find(s => s === name)
+    || submitters.find(s => s.includes(name) || name.includes(s))
+    || name;
+  myWorkspaceSubmitter = resolvedName; // 全局记录，供 applyFilter/renderSummary 直接使用
+  // 个人工作台始终重置为默认筛选
+  document.getElementById("f-studio").value    = "";
+  document.getElementById("f-game").value      = "";
+  document.getElementById("f-submitter").value = resolvedName;
+  document.getElementById("f-search").value    = "";
+  document.getElementById("f-status").value    = "";
+  refreshSearchSelects();
+  // 个人工作台：隐藏新增记录和批量导入按钮
+  document.getElementById("btn-add").style.display = "none";
+  document.getElementById("btn-import").style.display = "none";
+  document.getElementById("filter-panel").style.display = "";
+  applyFilter();
+  const titleEl = document.querySelector(".summary-header-title");
+  if (titleEl) {
+    const { start, end } = getCurrentWeekRange();
+    const fmt = d => `${d.getMonth()+1}/${d.getDate()}`;
+    titleEl.textContent = `${name} · 个人工作台（${fmt(start)}~${fmt(end)}）`;
+  }
+}
+
+// 退出个人工作台（恢复按钮 + 恢复工作室筛选）
+function deactivateMyWorkspace() {
+  if (!isMyWorkspaceActive) return;
+  // 保存个人工作台当前筛选状态
+  saveCurrentFilterTo(myWorkspaceFilter);
+  isMyWorkspaceActive = false;
+  document.getElementById("btn-add").style.display = "";
+  document.getElementById("btn-import").style.display = "";
+  // 恢复工作室筛选状态，提单人始终清空
+  myWorkspaceSubmitter = '';
+  restoreFilterFrom(studioFilter);
+  document.getElementById("f-submitter").value = "";
+  studioFilter.submitter = "";
+  refreshSearchSelects();
+}
+
+// 侧边栏"个人工作台"按钮 — 使用当前登录用户
+document.getElementById("sidebar-my-btn").addEventListener("click", () => {
+  const cur = getCurrentUser();
+  if (!cur) { alert("请先登录"); return; }
+  activateMyWorkspace(cur.name);
+});
+
+// 侧边栏交互
+document.querySelectorAll(".nav-studio").forEach(el => {
+  el.addEventListener("click", () => {
+    const group = el.parentElement;
+    const wasOpen = group.classList.contains("open");
+    group.classList.toggle("open");
+
+    const studio = el.dataset.studio;
+    document.getElementById("f-studio").value = studio;
+    // 触发联动更新游戏列表（内部会清空其他筛选）
+    document.getElementById("f-studio").dispatchEvent(new Event("change"));
+    document.getElementById("filter-panel").style.display = "";
+    document.getElementById("sidebar-home-btn").classList.remove("active");
+    document.getElementById("sidebar-my-btn").classList.remove("active");
+    deactivateMyWorkspace();
+
+    // 高亮
+    document.querySelectorAll(".nav-studio").forEach(e => e.classList.remove("active"));
+    document.querySelectorAll(".nav-game").forEach(e => e.classList.remove("active"));
+    el.classList.add("active");
+  });
+});
+
+document.querySelectorAll(".nav-game").forEach(el => {
+  el.addEventListener("click", e => {
+    e.stopPropagation();
+    const studio = el.dataset.studio;
+    const game   = el.dataset.game;
+
+    document.getElementById("f-studio").value = studio;
+    // 更新游戏下拉
+    const games = [...new Set(ALL_DATA.filter(r => r.studio === studio && r.game).map(r => r.game))];
+    const gameSelect = document.getElementById("f-game");
+    gameSelect.innerHTML = '<option value="">全部游戏</option>' +
+      games.map(g => `<option value="${g}">${g}</option>`).join("");
+    gameSelect.value = game;
+    applyFilter();
+    document.getElementById("filter-panel").style.display = "";
+    document.getElementById("sidebar-home-btn").classList.remove("active");
+    document.getElementById("sidebar-my-btn").classList.remove("active");
+    deactivateMyWorkspace();
+
+    // 高亮
+    document.querySelectorAll(".nav-studio").forEach(e => e.classList.remove("active"));
+    document.querySelectorAll(".nav-game").forEach(e => e.classList.remove("active"));
+    el.closest(".nav-studio-group").querySelector(".nav-studio").classList.add("active");
+    el.classList.add("active");
+  });
+});
+
+// 初始化渲染：只展示本周动态，main list 显示引导提示
+renderSummary();
+document.getElementById("filter-panel").style.display = "none";
+document.getElementById("cards-container").innerHTML =
+  '<div class="empty" style="padding:48px 20px">' +
+  '<svg width="36" height="36" viewBox="0 0 24 24" fill="none" style="margin:0 auto 12px;display:block;opacity:.3"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z" stroke="currentColor" stroke-width="1.5"/><path d="M9 22V12h6v10" stroke="currentColor" stroke-width="1.5"/></svg>' +
+  '<div>请从左侧导航栏选择工作室或游戏，查看详细任务列表</div>' +
+  '</div>';
+document.getElementById("result-count").textContent = "";
+
+// ── Modal 编辑 / 新增逻辑 ──
+let editingIdx = -1;
+let isNewRecord = false;
+
+function applyStatusColor(selectEl) {
+  const cls = getStatusClass(selectEl.value);
+  selectEl.className = selectEl.className.replace(/\bs-\w+/g, "").trim();
+  selectEl.classList.add(cls);
+}
+
+function openModal(idx) {
+  isNewRecord = false;
+  editingIdx = idx;
+  const item = ALL_DATA[idx];
+  document.getElementById("edit-new-fields").style.display = "none";
+  document.getElementById("edit-submitter-field").style.display = "none";
+  document.getElementById("edit-task").value    = item.task    || "";
+  document.getElementById("edit-link").value    = item.link    || "";
+  document.getElementById("edit-status").value  = item.status  || "进行中";
+  document.getElementById("edit-update").value  = item.update  || "";
+  document.getElementById("edit-updatedate").value = toDateInput(item.updateDate);
+  document.getElementById("edit-expect").value  = toDateInput(item.expect);
+  document.getElementById("edit-eta").value     = toDateInput(item.eta);
+  document.getElementById("edit-anomaly").value = item.anomaly || "";
+  document.querySelector(".modal-title").textContent = "编辑任务";
+  applyStatusColor(document.getElementById("edit-status"));
+  document.getElementById("edit-modal").classList.add("open");
+  document.getElementById("edit-task").focus();
+}
+
+function openNewModal() {
+  isNewRecord = true;
+  editingIdx = -1;
+  document.getElementById("edit-new-fields").style.display = "flex";
+  document.getElementById("edit-submitter-field").style.display = "flex";
+  // 自动带入当前筛选的工作室/游戏
+  document.getElementById("edit-studio").value = document.getElementById("f-studio").value || "";
+  document.getElementById("edit-game").value   = document.getElementById("f-game").value   || "";
+  document.getElementById("edit-submitter-input").value = "";
+  document.getElementById("edit-task").value = "";
+  document.getElementById("edit-link").value = "";
+  document.getElementById("edit-status").value = "进行中";
+  document.getElementById("edit-update").value = "";
+  document.getElementById("edit-expect").value = "";
+  document.getElementById("edit-eta").value = "";
+  document.getElementById("edit-anomaly").value = "";
+  document.querySelector(".modal-title").textContent = "新增记录";
+  applyStatusColor(document.getElementById("edit-status"));
+  document.getElementById("edit-modal").classList.add("open");
+  document.querySelector("#edit-modal .modal").classList.add("new-mode");
+  document.getElementById("edit-task").focus();
+}
+
+function closeModal() {
+  document.getElementById("edit-modal").classList.remove("open");
+  document.querySelector("#edit-modal .modal").classList.remove("new-mode");
+  editingIdx = -1;
+  isNewRecord = false;
+}
+
+function saveModal() {
+  const task = document.getElementById("edit-task").value.trim();
+  if (!task) { alert("请填写任务卡名称"); return; }
+  if (isNewRecord) {
+    const game     = document.getElementById("edit-game").value.trim();
+    const submitter= document.getElementById("edit-submitter-input").value.trim();
+    const link     = document.getElementById("edit-link").value.trim();
+    if (!game)      { alert("请填写游戏 / 项目");  return; }
+    if (!submitter) { alert("请填写提单人");        return; }
+    if (!task)      { alert("请填写任务卡名称");    return; }
+    if (!link)      { alert("请填写链接");          return; }
+    ALL_DATA.push({
+      studio:    document.getElementById("edit-studio").value.trim(),
+      game,
+      task,
+      link,
+      submitter,
+      avatar:    "",
+      status:    document.getElementById("edit-status").value,
+      update:    document.getElementById("edit-update").value.trim(),
+      updateDate: fromDateInput(document.getElementById("edit-updatedate").value),
+      expect:    fromDateInput(document.getElementById("edit-expect").value),
+      eta:       fromDateInput(document.getElementById("edit-eta").value),
+      anomaly:   document.getElementById("edit-anomaly").value.trim() || "无",
+    });
+  } else {
+    if (editingIdx < 0) return;
+    const item = ALL_DATA[editingIdx];
+    item.task    = task;
+    item.link    = document.getElementById("edit-link").value.trim();
+    item.status  = document.getElementById("edit-status").value;
+    item.update  = document.getElementById("edit-update").value.trim();
+    item.updateDate = fromDateInput(document.getElementById("edit-updatedate").value);
+    item.expect  = fromDateInput(document.getElementById("edit-expect").value);
+    item.eta     = fromDateInput(document.getElementById("edit-eta").value);
+    item.anomaly = document.getElementById("edit-anomaly").value.trim();
+  }
+  closeModal();
+  applyFilter();
+}
+
+document.getElementById("modal-close-btn").addEventListener("click", closeModal);
+document.getElementById("modal-cancel-btn").addEventListener("click", closeModal);
+
+// 点击其他区域关闭异常详情弹窗
+document.addEventListener("click", e => {
+  const popup = document.getElementById("anomaly-popup");
+  if (popup.classList.contains("open") && !popup.contains(e.target) && !e.target.closest(".btn-anomaly-detail")) {
+    popup.classList.remove("open");
+  }
+});
+document.getElementById("modal-save-btn").addEventListener("click", saveModal);
+document.getElementById("edit-modal").addEventListener("click", e => {
+  if (e.target === e.currentTarget) closeModal();
+});
+document.getElementById("edit-status").addEventListener("change", function() {
+  applyStatusColor(this);
+});
+
+// 新增记录按钮
+document.getElementById("btn-add").addEventListener("click", openNewModal);
+
+// 委托：点击编辑按钮
+document.getElementById("cards-container").addEventListener("click", e => {
+  const btn = e.target.closest(".btn-edit");
+  if (!btn) return;
+  openModal(Number(btn.dataset.idx));
+});
+
+// 委托：异常详情弹出
+document.getElementById("cards-container").addEventListener("click", e => {
+  const btn = e.target.closest(".btn-anomaly-detail");
+  if (!btn) return;
+  e.stopPropagation();
+  const popup = document.getElementById("anomaly-popup");
+  const text = btn.dataset.anomaly;
+  popup.textContent = text;
+  const rect = btn.getBoundingClientRect();
+  popup.style.left = Math.min(rect.left, window.innerWidth - 340) + "px";
+  popup.style.top  = (rect.bottom + 6) + "px";
+  popup.classList.add("open");
+});
+
+// 委托：行内状态修改 & 进度更新时间修改
+document.getElementById("cards-container").addEventListener("change", e => {
+  const sel = e.target.closest(".status-select");
+  if (sel) {
+    const idx = Number(sel.dataset.idx);
+    ALL_DATA[idx].status = sel.value;
+    applyStatusColor(sel);
+    renderSummary();
+    return;
+  }
+  const dateInput = e.target.closest(".inline-date");
+  if (dateInput) {
+    const idx = Number(dateInput.dataset.idx);
+    const field = dateInput.dataset.field || "updateDate";
+    ALL_DATA[idx][field] = fromDateInput(dateInput.value);
+    return;
+  }
+});
+
+// ── 单条删除 ──
+document.getElementById("cards-container").addEventListener("click", e => {
+  const btn = e.target.closest(".btn-delete");
+  if (!btn) return;
+  const idx = Number(btn.dataset.idx);
+  const task = ALL_DATA[idx]?.task || "该任务";
+  if (!confirm(`确认删除「${task.slice(0,30)}…」？此操作不可撤销。`)) return;
+  ALL_DATA.splice(idx, 1);
+  clearBulkSelect();
+  applyFilter();
+});
+
+// ── 复选框 & 批量删除 ──
+function getSelectedIdxs() {
+  return [...document.querySelectorAll(".row-checkbox:not(.header-check):checked")]
+    .map(cb => Number(cb.dataset.idx));
+}
+
+function updateBulkBar() {
+  const idxs = getSelectedIdxs();
+  const bar = document.getElementById("bulk-bar");
+  if (idxs.length > 0) {
+    bar.classList.add("visible");
+    document.getElementById("bulk-count").textContent = idxs.length;
+  } else {
+    bar.classList.remove("visible");
+  }
+}
+
+function clearBulkSelect() {
+  document.querySelectorAll(".row-checkbox").forEach(cb => cb.checked = false);
+  document.getElementById("bulk-bar").classList.remove("visible");
+}
+
+// 委托：复选框变化
+document.getElementById("cards-container").addEventListener("change", e => {
+  const cb = e.target.closest(".row-checkbox");
+  if (!cb || cb.classList.contains("header-check")) return;
+  updateBulkBar();
+});
+
+// 表头全选（事件委托到 cards-container）
+document.getElementById("cards-container").addEventListener("change", e => {
+  const hc = e.target.closest(".header-check");
+  if (!hc) return;
+  const checked = hc.checked;
+  document.querySelectorAll(".row-checkbox:not(.header-check)").forEach(cb => cb.checked = checked);
+  updateBulkBar();
+});
+
+document.getElementById("btn-bulk-delete").addEventListener("click", () => {
+  const idxs = getSelectedIdxs();
+  if (!idxs.length) return;
+  if (!confirm(`确认删除选中的 ${idxs.length} 条任务？此操作不可撤销。`)) return;
+  // 从大到小删除，避免索引错位
+  idxs.sort((a, b) => b - a).forEach(i => ALL_DATA.splice(i, 1));
+  clearBulkSelect();
+  applyFilter();
+});
+
+document.getElementById("btn-bulk-cancel").addEventListener("click", clearBulkSelect);
+
+// Esc 关闭 / Ctrl+Enter 保存
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") {
+    closeModal();
+    closeImportModal();
+  }
+  if (e.key === "Enter" && e.ctrlKey && (editingIdx >= 0 || isNewRecord)) saveModal();
+});
+
+// ── 本周动态折叠 ──
+document.getElementById("summary-toggle").addEventListener("click", () => {
+  document.getElementById("week-summary").classList.toggle("collapsed");
+  const tog = document.querySelector(".summary-toggle");
+  tog.firstChild.textContent = document.getElementById("week-summary").classList.contains("collapsed") ? "展开" : "收起";
+});
+
+// ── 已上线区折叠 ──
+document.getElementById("online-section-toggle").addEventListener("click", () => {
+  document.getElementById("online-section").classList.toggle("collapsed");
+  const tog = document.querySelector(".online-section-toggle");
+  tog.firstChild.textContent = document.getElementById("online-section").classList.contains("collapsed") ? "展开" : "收起";
+});
+
+// ── 批量导入逻辑 ──
+let importParsed = null;
+
+function closeImportModal() {
+  document.getElementById("import-modal").classList.remove("open");
+  document.getElementById("import-json").value = "";
+  document.getElementById("import-preview").textContent = "";
+  importParsed = null;
+}
+
+document.getElementById("btn-import").addEventListener("click", () => {
+  document.getElementById("import-modal").classList.add("open");
+});
+document.getElementById("import-close-btn").addEventListener("click", closeImportModal);
+document.getElementById("import-cancel-btn").addEventListener("click", closeImportModal);
+document.getElementById("import-modal").addEventListener("click", e => {
+  if (e.target === e.currentTarget) closeImportModal();
+});
+
+document.getElementById("import-parse-btn").addEventListener("click", () => {
+  const raw = document.getElementById("import-json").value.trim();
+  const preview = document.getElementById("import-preview");
+  try {
+    const arr = JSON.parse(raw);
+    if (!Array.isArray(arr)) throw new Error("必须是 JSON 数组");
+    importParsed = arr;
+    preview.style.color = "#059669";
+    preview.textContent = `✓ 解析成功，共 ${arr.length} 条记录，确认后将追加导入。`;
+  } catch(err) {
+    importParsed = null;
+    preview.style.color = "#dc2626";
+    preview.textContent = `✗ 解析失败：${err.message}`;
+  }
+});
+
+document.getElementById("import-confirm-btn").addEventListener("click", () => {
+  if (!importParsed) {
+    document.getElementById("import-preview").style.color = "#dc2626";
+    document.getElementById("import-preview").textContent = "请先点击「解析预览」";
+    return;
+  }
+  importParsed.forEach(r => {
+    ALL_DATA.push({
+      studio: r.studio||"", game: r.game||"", task: r.task||"",
+      link: r.link||"", submitter: r.submitter||"未知", avatar: r.avatar||"",
+      status: r.status||"进行中", update: r.update||"",
+      expect: r.expect||"", eta: r.eta||"", anomaly: r.anomaly||"无",
+    });
+  });
+  closeImportModal();
+  applyFilter();
+});
+
+// ── 用户管理与登录系统 ──
+const USERS_KEY    = 'wr_users';
+const SESSION_KEY  = 'wr_session';
+const REMEMBER_KEY = 'wr_remember';
+const ROLE_LABELS = { admin: '管理员', member: '项目组成员', viewer: '普通成员' };
+const AVATAR_COLORS = ['#6366f1','#2B5CE6','#8b5cf6','#ec4899','#f59e0b','#10b981','#ef4444','#06b6d4'];
+
+function getUsers() {
+  try { return JSON.parse(localStorage.getItem(USERS_KEY)) || []; } catch(e) { return []; }
+}
+function saveUsers(u) { localStorage.setItem(USERS_KEY, JSON.stringify(u)); }
+
+function initUsersIfEmpty() {
+  if (getUsers().length > 0) return;
+  const submitters = [...new Set(ALL_DATA.map(r => r.submitter).filter(Boolean))];
+  saveUsers([
+    { name: 'admin', display: '系统管理员', password: 'admin123', role: 'admin' },
+    ...submitters.map(n => ({ name: n, display: n, password: '123456', role: 'member' }))
+  ]);
+}
+
+// 迁移：将所有非管理员用户角色统一改为 member
+function migrateRolesToMember() {
+  const users = getUsers();
+  if (!users.length) return;
+  let changed = false;
+  users.forEach(u => {
+    if (u.role !== 'admin' && u.role !== 'member') {
+      u.role = 'member';
+      changed = true;
+    }
+  });
+  if (changed) saveUsers(users);
+}
+
+function getCurrentUser() {
+  try { return JSON.parse(sessionStorage.getItem(SESSION_KEY)); } catch(e) { return null; }
+}
+function setCurrentUser(u) { sessionStorage.setItem(SESSION_KEY, JSON.stringify(u)); }
+function clearCurrentUser() { sessionStorage.removeItem(SESSION_KEY); }
+
+function doLogin() {
+  const name = document.getElementById('login-username').value.trim();
+  const pwd  = document.getElementById('login-password').value;
+  const err  = document.getElementById('login-error');
+  if (!name || !pwd) { err.textContent = '请填写账号和密码'; return; }
+  const user = getUsers().find(u => u.name === name && u.password === pwd);
+  if (!user) { err.textContent = '账号或密码错误，请重试'; return; }
+  err.textContent = '';
+  // 记住账号密码
+  if (document.getElementById('login-remember').checked) {
+    localStorage.setItem(REMEMBER_KEY, JSON.stringify({ name, pwd }));
+  } else {
+    localStorage.removeItem(REMEMBER_KEY);
+  }
+  setCurrentUser({ name: user.name, display: user.display || user.name, role: user.role });
+  document.getElementById('login-overlay').style.display = 'none';
+  applyCurrentUser();
+}
+
+function logout() {
+  clearCurrentUser();
+  document.body.dataset.role = 'viewer';
+  document.getElementById('login-overlay').style.display = 'flex';
+  // 如果有记住，填回去；否则清空
+  const rem = (() => { try { return JSON.parse(localStorage.getItem(REMEMBER_KEY)); } catch(e) { return null; } })();
+  document.getElementById('login-username').value = rem ? rem.name : '';
+  document.getElementById('login-password').value = rem ? rem.pwd  : '';
+  document.getElementById('login-remember').checked = !!rem;
+  document.getElementById('login-error').textContent = '';
+}
+
+function applyCurrentUser() {
+  const u = getCurrentUser();
+  if (!u) return;
+  document.getElementById('header-username').textContent = u.display || u.name;
+  const tag = document.getElementById('header-role-tag');
+  tag.textContent = ROLE_LABELS[u.role] || u.role;
+  tag.className   = 'header-role-tag role-' + u.role;
+  document.body.dataset.role = u.role;
+  const isAdmin = u.role === 'admin';
+  document.getElementById('dropdown-settings').style.display = isAdmin ? '' : 'none';
+  // 登录后默认进入个人工作台
+  isMyWorkspaceActive = false; // 重置状态，确保保存逻辑正确
+  activateMyWorkspace(u.display || u.name);
+}
+
+// ── 系统设置面板 ──
+function openSettings() {
+  document.getElementById('settings-search').value = '';
+  renderSettingsTable();
+  document.getElementById('settings-overlay').style.display = 'flex';
+}
+function closeSettings() {
+  document.getElementById('settings-overlay').style.display = 'none';
+}
+
+function avatarColor(name) {
+  let h = 0;
+  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % AVATAR_COLORS.length;
+  return AVATAR_COLORS[Math.abs(h)];
+}
+
+function renderSettingsTable() {
+  const q    = (document.getElementById('settings-search').value || '').toLowerCase();
+  const all  = getUsers();
+  const list = q ? all.filter(u => u.name.toLowerCase().includes(q) || (u.display||'').toLowerCase().includes(q)) : all;
+  const cur  = getCurrentUser();
+  document.getElementById('settings-user-count').textContent = all.length;
+
+  document.getElementById('settings-tbody').innerHTML = list.map(u => {
+    const isMe = cur && u.name === cur.name;
+    const opts = ['admin','member','viewer'].map(r =>
+      `<option value="${r}"${u.role===r?' selected':''}>${ROLE_LABELS[r]}</option>`
+    ).join('');
+    return `<tr>
+      <td><div class="user-cell">
+        <div class="user-avatar-sm" style="background:${avatarColor(u.name)}">${(u.display||u.name).charAt(0)}</div>
+        <div>
+          <div class="user-name-sm">${u.display||u.name}${isMe?'<span class="tag-me">我</span>':''}</div>
+          <div class="user-sub">${u.name}</div>
+        </div>
+      </div></td>
+      <td><select class="role-select r-${u.role}" data-uname="${u.name}" onchange="changeUserRole(this)">${opts}</select></td>
+      <td><button class="btn-reset-pwd" onclick="resetUserPwd('${u.name.replace(/'/g,"\\'")}')">重置密码</button></td>
+    </tr>`;
+  }).join('');
+}
+
+function changeUserRole(sel) {
+  const uname   = sel.dataset.uname;
+  const newRole = sel.value;
+  const users   = getUsers();
+  const u       = users.find(x => x.name === uname);
+  if (!u) return;
+  const cur = getCurrentUser();
+  if (cur && cur.name === uname && newRole !== 'admin') {
+    if (!confirm('您正在修改自己的角色，将失去管理员权限，确认继续？')) {
+      sel.value = u.role; return;
+    }
+  }
+  u.role = newRole;
+  saveUsers(users);
+  sel.className = `role-select r-${newRole}`;
+  if (cur && cur.name === uname) {
+    cur.role = newRole; setCurrentUser(cur); applyCurrentUser();
+  }
+}
+
+function resetUserPwd(uname) {
+  const users = getUsers();
+  const u = users.find(x => x.name === uname);
+  if (!u) return;
+  if (!confirm(`确认将「${u.display||u.name}」的密码重置为 123456？`)) return;
+  u.password = '123456';
+  saveUsers(users);
+  alert('密码已重置为 123456');
+}
+
+function openAddUserPrompt() {
+  const name = prompt('登录账号（建议与提单人姓名保持一致）：');
+  if (!name || !name.trim()) return;
+  const users = getUsers();
+  if (users.find(u => u.name === name.trim())) { alert('该账号已存在'); return; }
+  users.push({ name: name.trim(), display: name.trim(), password: '123456', role: 'viewer' });
+  saveUsers(users);
+  renderSettingsTable();
+}
+
+// 事件绑定
+document.getElementById('settings-overlay').addEventListener('click', e => {
+  if (e.target === e.currentTarget) closeSettings();
+});
+document.getElementById('settings-search').addEventListener('input', renderSettingsTable);
+// 右上角用户下拉菜单
+document.getElementById('header-user-trigger').addEventListener('click', e => {
+  e.stopPropagation();
+  document.getElementById('header-user').classList.toggle('open');
+});
+document.addEventListener('click', () => {
+  document.getElementById('header-user').classList.remove('open');
+});
+// 点击下拉菜单项后关闭
+document.getElementById('user-dropdown').addEventListener('click', () => {
+  document.getElementById('header-user').classList.remove('open');
+});
+document.getElementById('login-password').addEventListener('keydown', e => {
+  if (e.key === 'Enter') doLogin();
+});
+document.getElementById('login-username').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('login-password').focus();
+});
+
+// ── 可搜索下拉 ──
+const ssInstances = {};
+
+function makeSearchableSelect(selectId) {
+  const sel = document.getElementById(selectId);
+  if (!sel) return;
+
+  // 创建包裹结构
+  const wrap = document.createElement('div');
+  wrap.className = 'ss-wrap';
+  sel.parentNode.insertBefore(wrap, sel);
+  wrap.appendChild(sel);
+  sel.style.display = 'none';
+
+  const trigger = document.createElement('div');
+  trigger.className = 'ss-trigger';
+  trigger.tabIndex = 0;
+
+  const dropdown = document.createElement('div');
+  dropdown.className = 'ss-dropdown';
+
+  const searchInput = document.createElement('input');
+  searchInput.className = 'ss-search';
+  searchInput.placeholder = '搜索…';
+  searchInput.type = 'text';
+
+  const list = document.createElement('div');
+  list.className = 'ss-list';
+
+  dropdown.appendChild(searchInput);
+  dropdown.appendChild(list);
+  wrap.appendChild(trigger);
+  wrap.appendChild(dropdown);
+
+  function getLabel() {
+    const opt = sel.options[sel.selectedIndex];
+    return opt ? opt.text : '';
+  }
+
+  function syncTrigger() {
+    const v = sel.value;
+    trigger.textContent = v ? getLabel() : (sel.options[0] ? sel.options[0].text : '');
+    if (v) trigger.classList.add('has-value');
+    else trigger.classList.remove('has-value');
+  }
+
+  function buildList(kw) {
+    list.innerHTML = '';
+    const q = (kw || '').toLowerCase();
+    Array.from(sel.options).forEach((opt, i) => {
+      if (q && i !== 0 && !opt.text.toLowerCase().includes(q)) return;
+      const item = document.createElement('div');
+      item.className = 'ss-option' + (opt.value === sel.value ? ' ss-selected' : '');
+      item.textContent = opt.text;
+      item.addEventListener('mousedown', e => {
+        e.preventDefault();
+        sel.value = opt.value;
+        sel.dispatchEvent(new Event('change'));
+        close();
+      });
+      list.appendChild(item);
+    });
+  }
+
+  function open() {
+    // close all others first
+    Object.values(ssInstances).forEach(inst => { if (inst !== instance) inst.close(); });
+    wrap.classList.add('open');
+    searchInput.value = '';
+    buildList('');
+    searchInput.focus();
+  }
+
+  function close() {
+    wrap.classList.remove('open');
+    syncTrigger();
+  }
+
+  trigger.addEventListener('click', () => {
+    wrap.classList.contains('open') ? close() : open();
+  });
+  trigger.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
+  });
+
+  searchInput.addEventListener('input', () => buildList(searchInput.value));
+  searchInput.addEventListener('keydown', e => {
+    if (e.key === 'Escape') close();
+  });
+
+  // 点击外部关闭
+  document.addEventListener('mousedown', e => {
+    if (!wrap.contains(e.target)) close();
+  });
+
+  // 监听原生 select 值变化（程序赋值）
+  sel.addEventListener('change', syncTrigger);
+
+  syncTrigger();
+
+  const instance = {
+    refresh() {
+      syncTrigger();
+      if (wrap.classList.contains('open')) buildList(searchInput.value);
+    },
+    close
+  };
+  ssInstances[selectId] = instance;
+}
+
+function refreshSearchSelects() {
+  Object.keys(ssInstances).forEach(id => ssInstances[id].refresh());
+}
+
+['f-studio', 'f-game', 'f-submitter', 'f-status'].forEach(makeSearchableSelect);
+
+// f-game 选项动态重建时同步刷新
+new MutationObserver(() => {
+  if (ssInstances['f-game']) ssInstances['f-game'].refresh();
+}).observe(document.getElementById('f-game'), { childList: true });
+
+// ── 初始化 ──
+// 强制重建用户数据（确保账号与提单人列表同步）
+(function resetUsers() {
+  const submitters = [...new Set(ALL_DATA.map(r => r.submitter).filter(Boolean))];
+  const existing = getUsers();
+  const existingMap = {};
+  existing.forEach(u => { existingMap[u.name] = u; });
+  const newUsers = [
+    existingMap['admin'] || { name: 'admin', display: '系统管理员', password: 'admin123', role: 'admin' },
+    ...submitters.map(n => existingMap[n] || { name: n, display: n, password: '123456', role: 'member' })
+  ];
+  // 保留已有用户的密码和角色，只补充缺失的
+  newUsers.forEach(u => { if (u.role !== 'admin' && u.role === 'viewer') u.role = 'member'; });
+  saveUsers(newUsers);
+})();
+migrateRolesToMember();
+document.body.dataset.role = 'viewer';
+// 自动填入记住的账号密码
+const _rem = (() => { try { return JSON.parse(localStorage.getItem(REMEMBER_KEY)); } catch(e) { return null; } })();
+if (_rem) {
+  document.getElementById('login-username').value = _rem.name;
+  document.getElementById('login-password').value = _rem.pwd;
+  document.getElementById('login-remember').checked = true;
+}
+const _savedUser = getCurrentUser();
+if (_savedUser) {
+  document.getElementById('login-overlay').style.display = 'none';
+  applyCurrentUser();
+}
+</script>
+</body>
+</html>
